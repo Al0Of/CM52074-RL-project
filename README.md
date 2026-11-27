@@ -1,7 +1,7 @@
 # CM52074-RL-project
 Project for the CM52074 Reinforcement Learning 1 group project (graded assessment)
 
-The action ($\vec{A_{t}$) at timestep t is defined as $\vec{A_{t}} = (w_{t1}, w_{t2}, \ldots, w_{tn})$, and corresponds to the portfolio weighting, so \sum_{i=1}^{n}{w_ti} = 1. $w_tn$ represents the cash weighting at t. 
+The action ($\vec{A_{t}}$) at timestep t is defined as $\vec{A_{t}} = (w_{t1}, w_{t2}, \ldots, w_{tn})$, and corresponds to the portfolio weighting, so \sum_{i=1}^{n}{w_ti} = 1. $w_tn$ represents the cash weighting at t. 
 
 The state ($S_t$) can be uniquely identified by $S_t = \left\{ t,\vec{A_{t-1 }} \right\}$. The continuous portfolio weights prevents a Q-table storing each state, so the problem cannot be solved by a tableau method. 
 
