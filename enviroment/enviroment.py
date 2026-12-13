@@ -104,6 +104,7 @@ class Enviroment:
         self.raw.loc[:, pd.IndexSlice[feature_fields, :]] = (
             self.raw.loc[:, pd.IndexSlice[feature_fields, :]].pct_change()
         )
+        self.raw["Volume"] = np.log(self.raw["Volume"])
         self.raw = self.raw.replace([np.inf, -np.inf], np.nan).fillna(0)
         self.raw = self.raw.swaplevel(0, 1, axis=1).sort_index(axis=1)
 
@@ -113,7 +114,9 @@ class Enviroment:
         self.rate = close["^IRX"] / 100.0
         self.X = self.raw.drop(columns=["^IRX"], level=0)
         self.X.columns = self.X.columns.to_flat_index()
-        self.X = (self.X - self.X.mean()) / (self.X.std() + 1e-8)
+        self.mean = self.X.mean().mean()
+        self.std = self.X.std().mean()
+        self.X = (self.X - self.mean) / (self.std + 1e-8)
         self.tickers = list(self.Y.columns)
 
         today = pd.Timestamp.today()
