@@ -1,0 +1,4 @@
+tradingenv
+yfinance
+pandas
+numpy
