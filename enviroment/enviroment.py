@@ -50,6 +50,7 @@ class Enviroment:
         self.raw = None
         self.tickers = None
         self.market = None
+        self.features = ["Open", "High", "Low", "Close", "Volume"]
 
     def _download_data(self) -> pd.DataFrame:
         """Download constituent symbols and their OHLCV history."""
@@ -67,11 +68,11 @@ class Enviroment:
         )
         if history.empty:
             raise RuntimeError("No market data was downloaded. Check the period/network.")
-        required = ["Open", "High", "Low", "Close", "Volume"]
-        missing = set(required).difference(history.columns.get_level_values(0))
+            
+        missing = set(self.features).difference(history.columns.get_level_values(0))
         if missing:
             raise RuntimeError(f"Downloaded data is missing fields: {sorted(missing)}")
-        return history[required]
+        return history[self.features]
 
     def prepare_data(self, raw: Optional[pd.DataFrame] = None):
         if raw is None:
@@ -105,21 +106,19 @@ class Enviroment:
             raise RuntimeError("The ^IRX interest-rate series is missing after filtering.")
         self.X = self.raw.drop(columns=["^IRX"], level=0)
 
-        features = ["Open", "High", "Low", "Close", "Volume"]
-
         # Calculate global statistics for each feature across all tickers.
         self.mean = pd.Series({
             f: self.X.xs(f, axis=1, level=1).stack().mean()
-            for f in features
+            for f in self.features
         })
 
         self.std = pd.Series({
             f: self.X.xs(f, axis=1, level=1).stack().std()
-            for f in features
+            for f in self.features
         })
 
         # Normalize all tickers using the same feature-specific statistics.
-        for feature in features:
+        for feature in self.features:
             cols = self.X.columns.get_level_values(1) == feature
             self.X.loc[:, cols] = (
                 self.X.loc[:, cols] - self.mean[feature]
