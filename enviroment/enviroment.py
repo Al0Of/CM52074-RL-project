@@ -106,9 +106,25 @@ class Enviroment:
         self.rate = close["^IRX"] / 100.0
         self.X = self.raw.drop(columns=["^IRX"], level=0)
         self.X.columns = self.X.columns.to_flat_index()
-        self.mean = self.X.mean().mean()
-        self.std = self.X.std().mean()
-        self.X = (self.X - self.mean) / (self.std + 1e-8)
+        
+        features = ["Open", "High", "Low", "Close", "Volume"]
+        
+        self.mean = pd.Series({
+            f: self.X.xs(f, axis=1, level=1).stack().mean()
+            for f in features
+        })
+        
+        self.std = pd.Series({
+            f: self.X.xs(f, axis=1, level=1).stack().std()
+            for f in features
+        })
+        
+        for feature in features:
+            cols = [c for c in self.X.columns if c[1] == feature]
+            self.X.loc[:, cols] = (
+                self.X.loc[:, cols] - self.mean[feature]
+            ) / (self.std[feature] + 1e-8)
+        
         self.tickers = list(self.Y.columns)
 
         today = pd.Timestamp.today()
