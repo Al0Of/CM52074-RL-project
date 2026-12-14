@@ -92,6 +92,7 @@ class Enviroment:
         if isinstance(self.raw.index, pd.DatetimeIndex) and self.raw.index.tz is not None:
             self.raw.index = self.raw.index.tz_localize(None)
         close = self.raw["Close"].copy()
+        self.Y = close.drop(columns=["^IRX"])
 
         feature_fields = ["Open", "High", "Low", "Close"]
         self.raw.loc[:, pd.IndexSlice[feature_fields, :]] = (
@@ -102,29 +103,31 @@ class Enviroment:
 
         if "^IRX" not in close.columns:
             raise RuntimeError("The ^IRX interest-rate series is missing after filtering.")
-        self.Y = close.drop(columns=["^IRX"])
-        self.rate = close["^IRX"] / 100.0
         self.X = self.raw.drop(columns=["^IRX"], level=0)
-        self.X.columns = self.X.columns.to_flat_index()
-        
+
         features = ["Open", "High", "Low", "Close", "Volume"]
-        
+
+        # Calculate global statistics for each feature across all tickers.
         self.mean = pd.Series({
             f: self.X.xs(f, axis=1, level=1).stack().mean()
             for f in features
         })
-        
+
         self.std = pd.Series({
             f: self.X.xs(f, axis=1, level=1).stack().std()
             for f in features
         })
-        
+
+        # Normalize all tickers using the same feature-specific statistics.
         for feature in features:
-            cols = [c for c in self.X.columns if c[1] == feature]
+            cols = self.X.columns.get_level_values(1) == feature
             self.X.loc[:, cols] = (
                 self.X.loc[:, cols] - self.mean[feature]
             ) / (self.std[feature] + 1e-8)
-        
+
+        # Flatten columns.
+        self.X.columns = self.X.columns.to_flat_index()
+
         self.tickers = list(self.Y.columns)
 
         today = pd.Timestamp.today()
