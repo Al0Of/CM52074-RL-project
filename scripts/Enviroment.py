@@ -179,3 +179,13 @@ class Enviroment:
         if self.train_env is None or self.test_env is None:
             raise RuntimeError("Call build() before requesting environments.")
         return self.train_env, self.test_env
+
+    def get_action(self,scores,temperature=1,noise_std=0):
+        scores=scores/(scores.std()+1e-8)
+        scores = scores+noise_std * torch.randn_like(scores)
+        short_action = self.max_short * F.softmax(-temperature*scores, dim=-1)
+        long_action = self.max_long * F.softmax(temperature*scores, dim=-1)
+        return long_action + short_action
+ 
+    def random_action(self):
+        return self.get_action(torch.randn(len(self.tickers)))
