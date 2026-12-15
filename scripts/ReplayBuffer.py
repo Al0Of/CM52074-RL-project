@@ -28,7 +28,7 @@ class ReplayBuffer:
     def __len__(self):
         return len(self.buffer)
 
-    def state_to_tensor(state):
+    def state_to_tensor(self, state):
         prev_action, obs = state
         if isinstance(obs, tuple):
             O, = prev_action[0].shape
