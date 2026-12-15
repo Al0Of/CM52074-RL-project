@@ -9,6 +9,8 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 from tradingenv.env import TradingEnvXY
+import torch
+import torch.nn.functional as F
 
 
 DEFAULT_CONSTITUENTS_URL = (
