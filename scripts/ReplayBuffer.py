@@ -18,10 +18,10 @@ class ReplayBuffer:
         batch = random.sample(self.buffer, batch_size)
         s, a, r, s_next, done = zip(*batch)
         return (
-            state_to_tensor(zip(*s)),
+            self.state_to_tensor(zip(*s)),
             torch.tensor(np.array(a), dtype=torch.float32, device=self.device),
             torch.tensor(np.array(r), dtype=torch.float32, device=self.device),
-            state_to_tensor(zip(*s_next)),
+            self.state_to_tensor(zip(*s_next)),
             torch.tensor(np.array(done), dtype=torch.float32, device=self.device),
         )
 
