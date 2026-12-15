@@ -1,5 +1,6 @@
 import numpy as np
 import torch
+import random
 
 # Replay Buffer: stores [state,action,reward,next_state,done]
 class ReplayBuffer:
