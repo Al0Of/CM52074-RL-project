@@ -28,14 +28,18 @@ class ReplayBuffer:
     def __len__(self):
         return len(self.buffer)
 
-    def state_to_tensor(self, state):
+    def state_to_tensor(state):
         prev_action, obs = state
         if isinstance(obs, tuple):
-            W,O,F = obs[0].shape
+            O, = prev_action[0].shape
+            W,Temp = obs[0].shape
+            F = Temp//O
             obs = torch.tensor(np.array(obs), dtype=torch.float32).reshape(-1, W, O, F)
             prev_action = torch.tensor(np.array(prev_action), dtype=torch.float32).reshape(-1, O)
         else:
-            W,O,F = obs.shape
+            O, = prev_action.shape
+            W,Temp = obs.shape
+            F = Temp//O
             obs = torch.tensor(obs, dtype=torch.float32).reshape(-1, W, O, F)
             prev_action = torch.tensor(prev_action, dtype=torch.float32).reshape(-1, O)
         state = (prev_action.to(self.device), obs.to(self.device))
