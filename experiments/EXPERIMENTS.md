@@ -110,6 +110,86 @@ It also uses the real `StateToAction` (O=10, F=5, W=7, 16/32 hidden) on syntheti
 
 **Next steps:** On approval, change `get_action` in coordination with the DDPG owner. Then log score scale, maximum weight, entropy and saturation during a short instrumented run, before the TD3 ablations.
 
+### EXP-002 — Target-policy smoothing on the simplex
+
+**Status:** Complete (synthetic diagnostic). Neither method has been shown to be better. The choice is pending group discussion and real score-scale measurements.
+
+**Research motivation:** TD3 smooths the critic target by adding clipped Gaussian noise to the target action. Our actions are long-only, fully invested portfolio weights, so adding noise and clipping each weight separately does not give a valid portfolio. This experiment compares two ways of smoothing that always produce a valid portfolio.
+
+**Formulation:** let *w = softmax(β·s)* be the target action, with *ε ~ N(0, σ²)* drawn independently for each asset and each state, and *c = 2.5σ* (TD3's ratio 0.5/0.2).
+
+| Method | Smoothed target action |
+|---|---|
+| L, noise on the scores | *a′ = softmax(β·(s + clip(ε, −c, c)))* |
+| P, noise on the weights then projection | *a′ = Π(softmax(β·s) + clip(ε, −c, c))*, where Π is the Euclidean projection onto the probability simplex (sort-based algorithm) |
+
+**Original hypotheses** (each with a threshold fixed before the first run):
+- **H1:** both methods always return finite, non-negative weights summing to 1 (float32, |sum − 1| ≤ 1e-5).
+- **H2:** L stops smoothing when the policy saturates: at score spread 20 its perturbation is below 1 % of its spread-0 value, while P keeps at least 50 %.
+- **H3:** P is biased at the edge of the simplex: at spread 20, bias is at least 25 % of the perturbation.
+- **H4:** for a critic with a narrow false peak at the target action, *Q(a) = exp(−‖a − a\*‖² / (2·0.05²))*, P removes at least 25 % of the peak at every spread, while L removes less than 1 % at spread 20.
+- **H5:** both methods are bitwise independent of the rest of the batch, given each state's noise, and reproducible from a seeded generator.
+
+**Method and reproducibility:** `research/individual/investigation_02_target_smoothing.py`, run on CPU with one thread, float32 and deterministic seeds. Settings:
+- 10 assets, β = 1, 20,000 noise draws per setting.
+- Score profiles: `one_high` (one asset at the spread, the rest at 0) and `ranked` (evenly spaced from the spread down to 0), with spreads 0, 1, 3, 10 and 20.
+- Noise σ: 0.2, 0.5 and 1 for L (score units); 0.025, 0.05 and 0.1 for P (weight units).
+
+The projection is checked against an independent bisection solver in float64, with a largest difference of 1.8e-15. Two runs gave identical output.
+
+Environment: Python 3.12.10, PyTorch 2.10.0+cpu, NumPy 2.5.5 (`tests/requirements-lock.txt`), commit `3bd2383`, script hash `541cf0700dcd015c`. Results: [`results/EXP-002/run_output.txt`](results/EXP-002/run_output.txt), [`results/EXP-002/results.json`](results/EXP-002/results.json).
+
+```
+python research/individual/investigation_02_target_smoothing.py --json experiments/results/EXP-002/results.json
+```
+
+**Measures:**
+- **Perturbation:** E‖a′ − a‖₁, the average L1 distance between each smoothed action and the target action.
+- **Bias:** ‖Ē[a′] − a‖₁, the L1 distance between the sample mean of the 20,000 smoothed actions and the target action. This includes Monte Carlo error. At spread 0 the measured bias of 0.001–0.005 is close to that sampling floor.
+- **Peak removed:** 1 − E[Q(a′)], using the artificial peaked critic above.
+
+**Calibration:** the noise levels were **not** calibrated to give comparable allocation changes; their units differ. On the uniform portfolio (spread 0) they happen to be similar: L σ 0.2 / 0.5 / 1 perturbs the allocation by 0.150 / 0.368 / 0.693, and P σ 0.025 / 0.05 / 0.1 by 0.188 / 0.374 / 0.665. Comparisons between L and P are therefore approximate even there, and do not carry over to concentrated portfolios.
+
+**Results** (`one_high` profile, columns ordered by σ, lowest first):
+
+| Spread (largest weight) | L perturbation | P perturbation | P bias ÷ perturbation | Peak removed, L | Peak removed, P |
+|---|---|---|---|---|---|
+| 0 (0.10) | 0.150 / 0.368 / 0.693 | 0.188 / 0.374 / 0.665 | ≈0.01 | 0.48 / 0.95 / 1.00 | 0.63 / 0.96 / 1.00 |
+| 3 (0.69) | 0.095 / 0.241 / 0.499 | 0.180 / 0.300 / 0.450 | 0.01–0.16 | 0.33 / 0.75 / 0.95 | 0.59 / 0.89 / 0.98 |
+| 10 (0.9996) | 0.0002 / 0.0005 / 0.0016 | 0.046 / 0.091 / 0.181 | 0.98–1.00 | 0.000 / 0.000 / 0.001 | 0.19 / 0.45 / 0.69 |
+| 20 (1.0000) | ≈3e-8 of the spread-0 value | 0.045 / 0.090 / 0.180 | 1.00 | 0 / 0 / 0 | 0.19 / 0.45 / 0.69 |
+
+With the `ranked` profile at spread 20 the largest weight is only 0.89, and L still removes 19–73 % of the peak. Saturation depends on the gaps between scores, not on the overall spread.
+
+| Hypothesis | Result |
+|---|---|
+| H1 | Supported in all 60 settings |
+| H2 | **Not supported.** The L half held strongly: perturbation fell to about 3e-8 of its spread-0 value. P kept only 24–27 %, below the 50 % threshold. |
+| H3 | Supported: at spread 20, all of P's perturbation is bias (ratio 1.00) |
+| H4 | **Not supported.** L removed 0 at spread 20, as predicted. P removed at least 18.7 % (σ 0.025), below the 25 % threshold; with σ 0.05 and 0.1 it removed 45–69 %. |
+| H5 | Supported (bitwise) |
+
+**Demonstrated properties:**
+- A one-hot portfolio is a corner of the simplex. Any random valid portfolio whose average equals that corner must always equal it, so smoothing a fully concentrated target without bias is impossible.
+- At saturation, L does not smooth at all. P always smooths, but always moves the target away from concentration in the same direction.
+- P puts exact zeros in its outputs: in up to 100 % of draws near saturation, and 16–87 % on the uniform portfolio with σ ≥ 0.05.
+- Softmax can also produce exact zeros in finite precision. In float32, a weight underflows to exactly 0 once its score is about 104 below the largest score (103 still gives 1.4e-45). No tested setting reached this: the smallest weight was 1.4e-11.
+
+**Not demonstrated:**
+- The artificial critic shows how much each method flattens a narrow peak. It does not show better RL learning, more accurate values or better portfolios.
+- Neither method has been shown to be better.
+
+**Limitations:**
+- Results apply only to the synthetic portfolios tested.
+- Only 10 assets were tested; the original design also proposed 3 and 50.
+- The critic was artificial, nothing was trained, and only float32 was used.
+- Thresholds were fixed before the run, but the evidence for H2 and H4 is mixed: each holds for one method and not the other.
+
+**Next steps:**
+- Implement both methods as switchable TD3 options and compare them in learning runs.
+- Measure real score gaps, which decide whether L's loss of smoothing matters.
+- If L is preferred, consider bounding the scores or using the inverse temperature. This is untested.
+
 ## Validation records
 
 ### VAL-001 — Corrected single-critic DDPG foundation (synthetic)

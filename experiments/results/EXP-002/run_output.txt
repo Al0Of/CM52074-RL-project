@@ -1,0 +1,117 @@
+==============================================================================
+EXP-002 - target-policy smoothing on the simplex
+==============================================================================
+Python 3.12.10 | torch 2.10.0+cpu | numpy 2.5.5 | CPU, 1 thread
+Repository commit 3bd2383 | script sha256[:16] 541cf0700dcd015c | Windows-11-10.0.26300-SP0
+O=10, beta=1.0, 20000 draws, c=2.5 sigma, peak width 0.05, torch.float32
+
+==============================================================================
+1. Simplex projection correctness (float64, against bisection)
+==============================================================================
+check (6000 random vectors)         value   
+----------------------------------  --------
+max |proj - bisection|              1.78e-15
+max |proj(x) - x| for x on simplex  5.55e-17
+min weight                          0.00e+00
+max |sum - 1|                       1.78e-15
+
+==============================================================================
+2. Smoothing statistics (float32, 20000 draws per row, c = 2.5 sigma)
+==============================================================================
+profile   spread  max w   scheme  sigma  E|a'-a|_1  |E a'-a|_1  P(any w=0)  peak removed  min w    max|sum-1|
+--------  ------  ------  ------  -----  ---------  ----------  ----------  ------------  -------  ----------
+one_high  0       0.1000  L       0.2    0.1500     0.0011      0.000       0.482         5.1e-02  3.6e-07   
+one_high  0       0.1000  L       0.5    0.3683     0.0026      0.000       0.950         1.7e-02  2.4e-07   
+one_high  0       0.1000  L       1      0.6927     0.0047      0.000       0.999         1.9e-03  3.0e-07   
+one_high  0       0.1000  P       0.025  0.1881     0.0015      0.000       0.629         2.0e-02  2.4e-07   
+one_high  0       0.1000  P       0.05   0.3736     0.0029      0.159       0.955         0.0e+00  2.4e-07   
+one_high  0       0.1000  P       0.1    0.6649     0.0044      0.873       0.999         0.0e+00  2.4e-07   
+one_high  1       0.2320  L       0.2    0.1479     0.0019      0.000       0.490         4.3e-02  2.4e-07   
+one_high  1       0.2320  L       0.5    0.3630     0.0116      0.000       0.945         1.4e-02  3.0e-07   
+one_high  1       0.2320  L       1      0.6829     0.0424      0.000       0.998         1.6e-03  3.0e-07   
+one_high  1       0.2320  P       0.025  0.1881     0.0015      0.000       0.629         5.8e-03  2.4e-07   
+one_high  1       0.2320  P       0.05   0.3698     0.0029      0.295       0.953         0.0e+00  2.4e-07   
+one_high  1       0.2320  P       0.1    0.6449     0.0208      0.915       0.999         0.0e+00  2.4e-07   
+one_high  3       0.6906  L       0.2    0.0945     0.0105      0.000       0.327         1.4e-02  3.6e-07   
+one_high  3       0.6906  L       0.5    0.2412     0.0639      0.000       0.753         3.5e-03  3.6e-07   
+one_high  3       0.6906  L       1      0.4990     0.2206      0.000       0.948         3.1e-04  3.6e-07   
+one_high  3       0.6906  P       0.025  0.1801     0.0018      0.546       0.593         0.0e+00  2.4e-07   
+one_high  3       0.6906  P       0.05   0.3001     0.0156      0.968       0.888         0.0e+00  2.4e-07   
+one_high  3       0.6906  P       0.1    0.4495     0.0696      0.999       0.983         0.0e+00  2.4e-07   
+one_high  10      0.9996  L       0.2    0.0002     0.0000      0.000       0.000         1.7e-05  4.8e-07   
+one_high  10      0.9996  L       0.5    0.0005     0.0002      0.000       0.000         3.7e-06  4.2e-07   
+one_high  10      0.9996  L       1      0.0016     0.0013      0.000       0.001         3.1e-07  4.2e-07   
+one_high  10      0.9996  P       0.025  0.0455     0.0448      1.000       0.187         0.0e+00  1.8e-07   
+one_high  10      0.9996  P       0.05   0.0906     0.0899      1.000       0.449         0.0e+00  1.2e-07   
+one_high  10      0.9996  P       0.1    0.1808     0.1800      1.000       0.692         0.0e+00  1.2e-07   
+one_high  20      1.0000  L       0.2    0.0000     0.0000      0.000       0.000         7.6e-10  0.0e+00   
+one_high  20      1.0000  L       0.5    0.0000     0.0000      0.000       0.000         1.7e-10  0.0e+00   
+one_high  20      1.0000  L       1      0.0000     0.0000      0.000       0.000         1.4e-11  2.4e-07   
+one_high  20      1.0000  P       0.025  0.0451     0.0451      1.000       0.187         0.0e+00  1.8e-07   
+one_high  20      1.0000  P       0.05   0.0902     0.0902      1.000       0.449         0.0e+00  1.2e-07   
+one_high  20      1.0000  P       0.1    0.1803     0.1803      1.000       0.692         0.0e+00  1.8e-07   
+ranked    0       0.1000  L       0.2    0.1500     0.0011      0.000       0.482         5.1e-02  3.6e-07   
+ranked    0       0.1000  L       0.5    0.3683     0.0026      0.000       0.950         1.7e-02  2.4e-07   
+ranked    0       0.1000  L       1      0.6927     0.0047      0.000       0.999         1.9e-03  3.0e-07   
+ranked    0       0.1000  P       0.025  0.1881     0.0015      0.000       0.629         2.0e-02  2.4e-07   
+ranked    0       0.1000  P       0.05   0.3736     0.0029      0.159       0.955         0.0e+00  2.4e-07   
+ranked    0       0.1000  P       0.1    0.6649     0.0044      0.873       0.999         0.0e+00  2.4e-07   
+ranked    1       0.1568  L       0.2    0.1490     0.0013      0.000       0.494         2.9e-02  3.6e-07   
+ranked    1       0.1568  L       0.5    0.3658     0.0068      0.000       0.949         9.3e-03  3.0e-07   
+ranked    1       0.1568  L       1      0.6874     0.0267      0.000       0.998         1.3e-03  3.0e-07   
+ranked    1       0.1568  P       0.025  0.1881     0.0015      0.007       0.629         0.0e+00  2.4e-07   
+ranked    1       0.1568  P       0.05   0.3678     0.0083      0.330       0.952         0.0e+00  2.4e-07   
+ranked    1       0.1568  P       0.1    0.6504     0.0489      0.905       0.999         0.0e+00  2.4e-07   
+ranked    3       0.2940  L       0.2    0.1423     0.0026      0.000       0.543         6.9e-03  3.6e-07   
+ranked    3       0.2940  L       0.5    0.3483     0.0181      0.000       0.937         2.2e-03  3.6e-07   
+ranked    3       0.2940  L       1      0.6512     0.0700      0.000       0.996         2.8e-04  3.6e-07   
+ranked    3       0.2940  P       0.025  0.1787     0.0121      0.531       0.592         0.0e+00  2.4e-07   
+ranked    3       0.2940  P       0.05   0.3286     0.0498      0.853       0.920         0.0e+00  2.4e-07   
+ranked    3       0.2940  P       0.1    0.5704     0.1391      0.978       0.995         0.0e+00  2.4e-07   
+ranked    10      0.6708  L       0.2    0.0990     0.0084      0.000       0.462         1.3e-05  3.6e-07   
+ranked    10      0.6708  L       0.5    0.2444     0.0491      0.000       0.813         3.4e-06  3.6e-07   
+ranked    10      0.6708  L       1      0.4669     0.1573      0.000       0.945         3.0e-07  4.2e-07   
+ranked    10      0.6708  P       0.025  0.1166     0.0605      0.997       0.418         0.0e+00  2.4e-07   
+ranked    10      0.6708  P       0.05   0.2111     0.1202      0.999       0.778         0.0e+00  2.4e-07   
+ranked    10      0.6708  P       0.1    0.3726     0.2321      1.000       0.953         0.0e+00  2.4e-07   
+ranked    20      0.8916  L       0.2    0.0429     0.0061      0.000       0.187         7.1e-10  3.6e-07   
+ranked    20      0.8916  L       0.5    0.1129     0.0374      0.000       0.500         1.7e-10  3.6e-07   
+ranked    20      0.8916  L       1      0.2490     0.1359      0.000       0.725         1.4e-11  3.6e-07   
+ranked    20      0.8916  P       0.025  0.0826     0.0603      1.000       0.311         0.0e+00  1.8e-07   
+ranked    20      0.8916  P       0.05   0.1546     0.1166      1.000       0.657         0.0e+00  1.8e-07   
+ranked    20      0.8916  P       0.1    0.2722     0.2180      1.000       0.886         0.0e+00  1.8e-07   
+
+==============================================================================
+3. Batch independence and reproducibility
+==============================================================================
+scheme  batch == one state at a time (bitwise)  same seed -> same output
+------  --------------------------------------  ------------------------
+L       True                                    True                    
+P       True                                    True                    
+
+==============================================================================
+SUMMARY
+==============================================================================
+Invariant checks (a FAIL means the harness or an assumption is wrong, not a hypothesis result):
+  [PASS] Projection matches an independent bisection solver and is idempotent on the simplex - max diff 1.8e-15, idempotence 5.6e-17
+  [PASS] Measurement ran for every configuration
+  [PASS] Batch independence / reproducibility harness ran for both schemes
+  [PASS] Results serialise to strict JSON
+
+Pre-registered hypotheses (results for the tested inputs only):
+  H1: SUPPORTED - Both schemes always return feasible portfolios
+       evidence: all 60 configurations finite, min weight >= 0, |sum-1| <= 1e-05
+  H2: NOT SUPPORTED - L stops smoothing at saturation; P does not
+       evidence: perturbation at spread 20 / spread 0 (one_high): L s=0.2: 2.84e-08, s=0.5: 3.30e-08, s=1: 6.94e-08; P s=0.025: 0.24, s=0.05: 0.24, s=0.1: 0.27
+  H3: SUPPORTED - P is biased at the simplex boundary (saturated policy)
+       evidence: |E a'-a|_1 / E|a'-a|_1 at spread 20: s=0.025: 1.00, s=0.05: 1.00, s=0.1: 1.00
+  H4: NOT SUPPORTED - P removes a narrow spurious peak at every spread; L not at saturation
+       evidence: P minimum peak removed 0.187; L at spread 20: s=0.2: 0.00e+00, s=0.5: 0.00e+00, s=1: 0.00e+00
+  H5: SUPPORTED - Both are batch-independent and seed-reproducible
+       evidence: bitwise equal batched vs per-state and across identical seeds
+
+Observations not covered by a hypothesis:
+  - P outputs exact zero weights in up to 100% of draws; the critic is trained on softmax actions, which are strictly positive, so P targets query the critic at points it may not have seen during training.
+  - Ranked profile, spread 3, middle sigma: perturbation L 0.348 vs P 0.329; bias L 0.018 vs P 0.050. Noise units differ, so magnitudes are not directly comparable.
+
+JSON written to experiments/results/EXP-002/results.json
