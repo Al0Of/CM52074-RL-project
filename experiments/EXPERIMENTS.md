@@ -109,3 +109,24 @@ It also uses the real `StateToAction` (O=10, F=5, W=7, 16/32 hidden) on syntheti
 **Limitations:** synthetic inputs and an untrained actor; a diagnostic objective rather than the critic loss; mostly O=3; numerical search for the entropy range and maximum weight; CPU only.
 
 **Next steps:** On approval, change `get_action` in coordination with the DDPG owner. Then log score scale, maximum weight, entropy and saturation during a short instrumented run, before the TD3 ablations.
+
+## Validation records
+
+### VAL-001 — Corrected single-critic DDPG foundation (synthetic)
+
+**Status:** Passed locally and in an independent review. Synthetic data only: this says nothing about financial performance.
+
+**Code:** `scripts/TD3.py` (single critic, no delay, no smoothing); tests in `tests/`. Pinned local environment: `tests/requirements-lock.txt` (Python 3.12.10, PyTorch 2.10.0+cpu, tradingenv 0.1.3).
+
+**Learning task** (`tests/test_td3_learning.py`): three assets, one signalled winner per step (+1 %, others −0.5 %); optimum 0.995 reward per step, equal weights 0. Default agent settings (γ 0.99, τ 0.005, learning rates 1e-4/1e-3, batch 64, inverse temperature 1), exploration noise 0.5 on the scores, seed 0, deterministic evaluation on three held-out episodes. Control: the same task with the signal hidden.
+
+| Run | Environment | Result |
+|---|---|---|
+| Local | Python 3.12.10, PyTorch 2.10.0+cpu, Windows 11 | Reward per step 0.000 → 0.863 after 10 episodes → 0.995 after 15 and 20. Control stays at 0.000 (winner weight 0.333). |
+| Independent review | Python 3.13.5, PyTorch 2.10.0 CPU | All 20 agent and learning tests passed. Reached the 0.995 optimum, but converged more slowly than the local run (episode-level figures not reported). Control passed. The 9 tradingenv tests were not run (dependency not installed). |
+
+**Difference in convergence speed:** The same seed reached the optimum at different speeds in the two environments, so a single seed's learning speed is not reproducible across platforms. The cause has not been isolated. A plausible but untested explanation is floating-point differences between library builds and CPUs, compounded over training. The test therefore checks only the outcome after 20 episodes. Comparisons of learning speed between variants should use several seeds in a single pinned environment.
+
+**Value check** (`tests/test_td3_agent.py`; 5-step episodes, reward 1 per step, γ 0.9, measured on the final code): bootstrapping through truncation learns 9.91 (expected 10), and all-terminal transitions learn 1.000 (expected 1). Treating data-end as terminal, the original DDPG behaviour, learns 3.38, well outside the test's ±10 % tolerance.
+
+**Corrections after review:** bankruptcy now raises `UnexpectedBankruptcyError` instead of ending the episode quietly. Stored experience is copied and read-only. Non-finite scores, rewards, targets and losses raise `NonFiniteValueError`. Each correction has a regression test that fails when the correction is reverted. The independent review covered the earlier 20-test version; the suite now has 38 tests, and the local learning curve is unchanged.
