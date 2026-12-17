@@ -148,7 +148,7 @@ class Actor(nn.Module):
         embedding_dim=32,
         hidden_dim=32,
         num_heads=4,
-        num_attention_layers=2,
+        num_attention_layers=0,
         dropout=0.0,
     ):
         super().__init__()
@@ -204,7 +204,7 @@ class Critic(nn.Module):
         embedding_dim=32,
         hidden_dim=32,
         num_heads=4,
-        num_attention_layers=2,
+        num_attention_layers=0,
         dropout=0.0,
     ):
         super().__init__()
