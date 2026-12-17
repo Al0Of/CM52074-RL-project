@@ -101,9 +101,12 @@ def test_device_placement_is_consistent():
     assert devices == {torch.device("cpu")}
 
 
-def test_unimplemented_td3_switches_are_rejected():
-    for kwargs in ({"num_critics": 2}, {"policy_delay": 2}, {"target_noise_std": 0.2}):
-        with pytest.raises(NotImplementedError):
+def test_invalid_td3_switches_are_rejected():
+    for kwargs in ({"num_critics": 3}, {"num_critics": 0}, {"policy_delay": 0}, {"policy_delay": 1.5},
+                   {"target_smoothing": "gaussian"}, {"target_noise_std": 0.2},
+                   {"target_smoothing": "logit", "target_noise_std": -0.1},
+                   {"target_smoothing": "projection", "target_noise_clip": -1.0}):
+        with pytest.raises(ValueError):
             AgentConfig(**kwargs)
 
 
@@ -262,6 +265,19 @@ def test_non_finite_targets_are_rejected_before_the_critic_step():
     agent = make_agent()
     fill_buffer(agent)
     _poison(agent.critic_targets)
+    critic_before = params(agent.critics)
+    with pytest.raises(NonFiniteValueError, match="target critic 1 estimates"):  # caught before the minimum
+        agent.update()
+    assert max_change(critic_before, agent.critics) == 0
+
+
+def test_targets_that_overflow_from_finite_parts_are_rejected():
+    """Finite rewards and finite critic estimates can still sum to inf in float32."""
+    agent = make_agent(gamma=1.0)
+    states = random_states(9)
+    for i in range(8):
+        agent.store(states[i], np.full(O, 1 / O), 1e38, (np.full(O, 1 / O), states[i + 1][1]), terminal=False)
+    agent.critic_targets[0].register_forward_hook(lambda _m, _i, out: torch.full_like(out, 3e38))
     critic_before = params(agent.critics)
     with pytest.raises(NonFiniteValueError, match="critic targets"):
         agent.update()

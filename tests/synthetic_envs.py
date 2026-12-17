@@ -119,3 +119,54 @@ class SignalEnv:
     @classmethod
     def optimal_reward(cls) -> float:
         return float(np.log(1 + cls.UP) / 0.01)
+
+
+
+class DelayedExecutionEnv:
+    """Multi-step task: an action only affects the next step's reward.
+
+    Execution is delayed one step, as in tradingenv with steps_delay=1: the
+    action submitted at step k is held during step k+1, and reset starts with an
+    all-cash pending action. The observation reveals which asset will win while
+    the next submitted action is held (+1% for it, -0.5% for the others). Reward
+    at step k is log(1 + held . r_k) / 0.01, where cash earns 0.
+
+    The reward at step k depends only on the pending action already in the
+    state, never on the action chosen at step k, so a myopic agent (gamma = 0)
+    gets no learning signal, while an agent that values the next reward can
+    learn to earn 0.995 per step (0 on the first step, which holds cash).
+    Episodes end by truncation after `length` steps.
+    """
+
+    UP, DOWN = 0.01, -0.005
+
+    def __init__(self, num_assets=3, num_features=5, window=7, length=50, seed=0, noise=0.1):
+        self.O, self.F, self.W, self.length, self.noise = num_assets, num_features, window, length, noise
+        self.rng = np.random.default_rng(seed)
+        self.broker = FakeBroker()
+
+    def _observe(self):
+        x = self.noise * self.rng.standard_normal((self.W, self.O, self.F))
+        x[-1, :, 0] = -1.0
+        x[-1, self.winners[1], 0] = 1.0          # winner of the period the next action will be held in
+        return x.reshape(self.W, self.O * self.F).astype(np.float32)
+
+    def reset(self):
+        self.t = 0
+        self.winners = [int(self.rng.integers(self.O)) for _ in range(2)]
+        self.pending = np.zeros(self.O)
+        return self._observe()
+
+    def step(self, action):
+        returns = np.full(self.O, self.DOWN)
+        returns[self.winners[0]] = self.UP
+        held = self.pending
+        reward = float(np.log1p(np.dot(held, returns)) / 0.01)
+        info = {"held_winner_weight": float(held[self.winners[0]])}
+        self.pending = np.array(action, dtype=np.float64, copy=True)
+        self.winners = [self.winners[1], int(self.rng.integers(self.O))]
+        self.t += 1
+        return self._observe(), reward, self.t >= self.length, info
+
+    def optimal_mean_reward(self) -> float:
+        return float(np.log1p(self.UP) / 0.01) * (self.length - 1) / self.length

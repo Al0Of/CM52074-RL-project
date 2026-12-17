@@ -1,9 +1,23 @@
 """Configurable deterministic actor-critic agent (Area 3: corrected DDPG -> TD3).
 
-Current, validated scope: corrected single-critic DDPG. The structure keeps
-twin critics, delayed policy updates and target-policy smoothing as
-independent switches in `AgentConfig`; until each is implemented and
-validated, enabling it raises `NotImplementedError`.
+Three independent switches in `AgentConfig` turn corrected DDPG into TD3:
+  * num_critics (1 or 2): clipped double-Q. Each critic has its own target
+    network. Both target critics evaluate the same target action, and the
+    detached Bellman target uses their minimum. Both critics are trained
+    against that one target; the actor is optimised through critic 1 only.
+  * policy_delay (>= 1): the actor and all target networks are updated once
+    every `policy_delay` completed critic updates.
+  * target_smoothing ("none" | "logit" | "projection"): clipped Gaussian noise
+    on the target action, used only when building Bellman targets.
+      logit:      a' = softmax(beta * (scores + clip(eps, -c, c)))
+      projection: a' = Proj_simplex(softmax(beta * scores) + clip(eps, -c, c))
+    (EXP-002 compares the two; neither has been shown to be better.) The
+    smoothing noise comes from its own seeded generator, separate from the
+    exploration noise generator. A zero noise std or clip bound switches
+    smoothing off entirely (no noise drawn, no projection), so the target is
+    exactly the unsmoothed one.
+`AgentConfig.ddpg()`, `.twin_ddpg()` and `.td3(smoothing)` give the compared
+variants; with every switch off the agent is the corrected single-critic DDPG.
 
 Corrections relative to DDPG/DDPG.ipynb (Chris's notebook is unchanged):
   * Action transformation: per-state softmax of the actor scores with an
@@ -32,8 +46,10 @@ Failures are explicit rather than silent:
     bankrupt step or fabricates a reward, and the run must be treated as failed.
     Terminal masking stays available in `Agent.store` for a future
     configuration in which bankruptcy is a modelled outcome.
-  * Non-finite actor scores, rewards, critic targets or losses raise
-    NonFiniteValueError.
+  * Non-finite actor scores, actions, rewards (training and evaluation), target
+    critic estimates (each critic, before the minimum), critic targets or losses
+    raise NonFiniteValueError. Non-finite hyperparameters or exploration-noise
+    settings raise ValueError.
   * `Agent.store` keeps read-only copies, so later changes to the caller's
     arrays cannot alter stored experience.
 
@@ -45,6 +61,7 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import math
 import random
 from dataclasses import dataclass
 from typing import Optional, Sequence
@@ -87,6 +104,16 @@ def _frozen_copy(array, dtype=np.float32) -> np.ndarray:
 # Model settings used by DDPG/DDPG.ipynb; use the same for every compared variant.
 DDPG_NOTEBOOK_MODEL_KWARGS = {"num_attention_layers": 2}
 
+SMOOTHING_MODES = ("none", "logit", "projection")
+# Provisional TD3 smoothing settings (c = 2.5 sigma, TD3's 0.5 / 0.2 ratio). Logit: TD3's
+# published sigma and clip, in score units. Projection: in weight units, chosen so that on the
+# uniform 10-asset portfolio its allocation perturbation (0.188) is close to logit's (0.150)
+# in EXP-002. Not tuned.
+TD3_SMOOTHING_DEFAULTS = {
+    "logit": {"target_noise_std": 0.2, "target_noise_clip": 0.5},
+    "projection": {"target_noise_std": 0.025, "target_noise_clip": 0.0625},
+}
+
 
 @dataclass(frozen=True)
 class AgentConfig:
@@ -97,23 +124,53 @@ class AgentConfig:
     batch_size: int = 64
     inverse_temperature: float = 1.0   # weights = softmax(inverse_temperature * scores)
     exploration_std: float = 0.1       # std of Gaussian noise added to scores when noise=True
-    num_critics: int = 1               # 2 = clipped double-Q (TD3): not yet enabled
-    policy_delay: int = 1              # TD3 delayed actor/target updates: not yet enabled
-    target_noise_std: float = 0.0      # TD3 target-policy smoothing: not yet enabled
+    num_critics: int = 1               # 2 = clipped double-Q
+    policy_delay: int = 1              # actor and target updates every `policy_delay` critic updates
+    target_smoothing: str = "none"     # "none" | "logit" | "projection"
+    target_noise_std: float = 0.0      # std of the target-smoothing noise (score or weight units)
+    target_noise_clip: float = 0.0     # noise clipped to [-clip, clip]
     seed: int = 0
     device: str = "cpu"
 
     def __post_init__(self):
-        if self.num_critics != 1:
-            raise NotImplementedError("twin critics are not enabled yet (num_critics must be 1)")
-        if self.policy_delay != 1:
-            raise NotImplementedError("delayed policy updates are not enabled yet (policy_delay must be 1)")
-        if self.target_noise_std != 0.0:
-            raise NotImplementedError("target-policy smoothing is not enabled yet (target_noise_std must be 0)")
+        for name in ("gamma", "tau", "actor_lr", "critic_lr", "inverse_temperature", "exploration_std",
+                     "target_noise_std", "target_noise_clip"):
+            if not math.isfinite(getattr(self, name)):
+                raise ValueError(f"{name} must be finite, got {getattr(self, name)}")
+        if self.actor_lr <= 0 or self.critic_lr <= 0:
+            raise ValueError("actor_lr and critic_lr must be > 0")
+        if self.num_critics not in (1, 2):
+            raise ValueError("num_critics must be 1 or 2")
+        if not isinstance(self.policy_delay, int) or self.policy_delay < 1:
+            raise ValueError("policy_delay must be an integer >= 1")
+        if self.target_smoothing not in SMOOTHING_MODES:
+            raise ValueError(f"target_smoothing must be one of {SMOOTHING_MODES}")
+        if self.target_noise_std < 0 or self.target_noise_clip < 0:
+            raise ValueError("target_noise_std and target_noise_clip must be >= 0")
+        if self.target_smoothing == "none" and (self.target_noise_std or self.target_noise_clip):
+            raise ValueError("target noise settings need target_smoothing 'logit' or 'projection'")
         if not 0.0 <= self.gamma <= 1.0 or not 0.0 < self.tau <= 1.0:
             raise ValueError("gamma must be in [0, 1] and tau in (0, 1]")
         if self.inverse_temperature <= 0 or self.exploration_std < 0 or self.batch_size < 1:
             raise ValueError("inverse_temperature must be > 0, exploration_std >= 0, batch_size >= 1")
+
+    @classmethod
+    def ddpg(cls, **overrides) -> "AgentConfig":
+        """Corrected DDPG: one critic, no delay, no smoothing."""
+        return cls(**overrides)
+
+    @classmethod
+    def twin_ddpg(cls, **overrides) -> "AgentConfig":
+        """Corrected DDPG with clipped double-Q only."""
+        return cls(**{"num_critics": 2, **overrides})
+
+    @classmethod
+    def td3(cls, smoothing: str = "logit", **overrides) -> "AgentConfig":
+        """Twin critics, policy delay 2 and the chosen target smoothing."""
+        if smoothing not in TD3_SMOOTHING_DEFAULTS:
+            raise ValueError(f"TD3 smoothing must be one of {tuple(TD3_SMOOTHING_DEFAULTS)}")
+        return cls(**{"num_critics": 2, "policy_delay": 2, "target_smoothing": smoothing,
+                      **TD3_SMOOTHING_DEFAULTS[smoothing], **overrides})
 
 
 def seed_everything(seed: int) -> None:
@@ -126,6 +183,17 @@ def seed_everything(seed: int) -> None:
 def scores_to_weights(scores: torch.Tensor, inverse_temperature: float = 1.0) -> torch.Tensor:
     """Long-only, fully invested weights: softmax over assets, independently per state."""
     return F.softmax(inverse_temperature * scores, dim=-1)
+
+
+def project_simplex(v: torch.Tensor) -> torch.Tensor:
+    """Euclidean projection of each row of v onto {w >= 0, sum w = 1} (sort-based).
+    Same algorithm as the EXP-002 diagnostic, where it was validated against bisection."""
+    u, _ = torch.sort(v, dim=-1, descending=True)
+    css = u.cumsum(dim=-1) - 1.0
+    k = torch.arange(1, v.shape[-1] + 1, dtype=v.dtype, device=v.device)
+    rho = ((u - css / k) > 0).to(v.dtype).mul(k).amax(dim=-1, keepdim=True)  # largest valid k
+    theta = css.gather(-1, rho.long() - 1) / rho
+    return (v - theta).clamp_min(0.0)
 
 
 def initial_pending_action(num_assets: int) -> np.ndarray:
@@ -144,7 +212,7 @@ def _eval_mode(module: nn.Module):
 
 
 class Agent:
-    """Deterministic actor with one or more critics (only one enabled for now)."""
+    """Deterministic actor with one or two critics."""
 
     def __init__(self, actor: nn.Module, critics: Sequence[nn.Module], config: AgentConfig, num_assets: int,
                  replay_buffer: Optional[ReplayBuffer] = None):
@@ -161,9 +229,13 @@ class Agent:
         self.critic_optimizer = torch.optim.Adam(self.critics.parameters(), lr=config.critic_lr)
         self.replay_buffer = replay_buffer if replay_buffer is not None else ReplayBuffer()
         self.replay_buffer.device = self.device  # sampled tensors on the agent's device
+        # Separate streams: enabling target smoothing must not shift the exploration noise.
         self.noise_generator = torch.Generator(device=self.device).manual_seed(config.seed)
+        self.target_noise_generator = torch.Generator(device=self.device).manual_seed(config.seed + 1_000_003)
         self.exploration_std = config.exploration_std
-        self.num_updates = 0
+        self.critic_updates = 0   # completed critic updates (skipped calls are not counted)
+        self.actor_updates = 0
+        self.target_updates = 0
 
     # -- policy --------------------------------------------------------------
     def policy(self, scores: torch.Tensor) -> torch.Tensor:
@@ -179,11 +251,13 @@ class Agent:
         if noise and self.exploration_std > 0:
             scores = scores + self.exploration_std * torch.randn(
                 scores.shape, generator=self.noise_generator, device=self.device)
-        return self.policy(scores).cpu().numpy()
+        action = self.policy(scores)
+        check_finite("action", action)
+        return action.cpu().numpy()
 
     def set_exploration_std(self, std: float) -> None:
-        if std < 0:
-            raise ValueError("exploration std must be >= 0")
+        if not math.isfinite(std) or std < 0:
+            raise ValueError(f"exploration std must be finite and >= 0, got {std}")
         self.exploration_std = std
 
     # -- experience -----------------------------------------------------------
@@ -197,14 +271,43 @@ class Agent:
                                 (_frozen_copy(next_state[0]), _frozen_copy(next_state[1])), float(terminal)))
 
     # -- learning -------------------------------------------------------------
+    def target_noise(self, shape) -> torch.Tensor:
+        std, clip = self.config.target_noise_std, self.config.target_noise_clip
+        noise = std * torch.randn(shape, generator=self.target_noise_generator, device=self.device)
+        return noise.clamp(-clip, clip)
+
+    @property
+    def smoothing_active(self) -> bool:
+        """False when smoothing is off or its noise is zero (std or clip bound 0)."""
+        c = self.config
+        return c.target_smoothing != "none" and c.target_noise_std > 0 and c.target_noise_clip > 0
+
+    def target_action(self, next_scores: torch.Tensor) -> torch.Tensor:
+        """Target-policy action, smoothed as configured (Bellman targets only)."""
+        mode = self.config.target_smoothing
+        if not self.smoothing_active:   # bypass: exactly the unsmoothed policy, no noise drawn
+            return self.policy(next_scores)
+        noise = self.target_noise(next_scores.shape)
+        if mode == "logit":
+            return self.policy(next_scores + noise)
+        return project_simplex(self.policy(next_scores) + noise)
+
     @torch.no_grad()
     def compute_targets(self, rewards, next_states, terminals) -> torch.Tensor:
-        next_actions = self.policy(self.actor_target(next_states))
-        q_next = torch.stack([c(next_states, next_actions) for c in self.critic_targets]).min(dim=0).values
+        next_scores = self.actor_target(next_states)
+        check_finite("target actor scores", next_scores)
+        next_actions = self.target_action(next_scores)  # one action shared by every target critic
+        q_estimates = []
+        for i, critic_target in enumerate(self.critic_targets):
+            q = critic_target(next_states, next_actions)
+            check_finite(f"target critic {i + 1} estimates", q)  # min() could hide +inf in one critic
+            q_estimates.append(q)
+        q_next = torch.stack(q_estimates).min(dim=0).values
         return rewards + self.config.gamma * (1.0 - terminals) * q_next
 
     def update(self) -> Optional[dict]:
-        """One critic update, then (every policy_delay updates) actor and target updates."""
+        """One critic update; every `policy_delay` completed critic updates, also one
+        actor update and one soft update of all target networks."""
         if len(self.replay_buffer) < self.config.batch_size:
             return None
         states, actions, rewards, next_states, terminals = self.replay_buffer.sample(self.config.batch_size)
@@ -215,21 +318,26 @@ class Agent:
         self.critic_optimizer.zero_grad(set_to_none=True)
         critic_loss.backward()
         self.critic_optimizer.step()
-        self.num_updates += 1
+        self.critic_updates += 1
 
         metrics = {"critic_loss": critic_loss.item(), "actor_loss": None,
                    "target_mean": targets.mean().item()}
-        if self.num_updates % self.config.policy_delay == 0:
+        if self.critic_updates % self.config.policy_delay == 0:
             metrics["actor_loss"] = self.update_actor(states)
+            self.actor_updates += 1
             self.soft_update_targets()
+            self.target_updates += 1
         return metrics
+
+    def update_counts(self) -> dict:
+        return {"critic": self.critic_updates, "actor": self.actor_updates, "target": self.target_updates}
 
     def update_actor(self, states) -> float:
         self.critics.requires_grad_(False)  # actor loss must not update or accumulate critic gradients
         try:
             scores = self.actor(states)
             check_finite("actor scores", scores)
-            actor_loss = -self.critics[0](states, self.policy(scores)).mean()
+            actor_loss = -self.critics[0](states, self.policy(scores)).mean()  # critic 1 only
             check_finite("actor loss", actor_loss)
             self.actor_optimizer.zero_grad(set_to_none=True)
             actor_loss.backward()
@@ -250,7 +358,9 @@ class Agent:
 
 def build_agent(num_assets: int, num_features: int, config: AgentConfig = AgentConfig(),
                 model_kwargs: Optional[dict] = None) -> Agent:
-    """Seed everything, then build the shared attention Actor/Critic with identical settings."""
+    """Seed everything, then build the shared attention Actor/Critic with identical settings.
+    Critics are initialised independently (consecutive draws from the seeded generator);
+    the actor and critic 1 are identical across variants with the same seed."""
     kwargs = dict(DDPG_NOTEBOOK_MODEL_KWARGS if model_kwargs is None else model_kwargs)
     seed_everything(config.seed)
     actor = Actor(F=num_features, num_stocks=num_assets, **kwargs)
@@ -292,6 +402,7 @@ def run_episode(env, agent: Agent, train: bool, max_steps: Optional[int] = None)
         if is_bankrupt(env):
             raise UnexpectedBankruptcyError(
                 f"net liquidation value <= 0 at step {steps + 1} after {stored} stored transitions")
+        check_finite("reward", float(reward))  # in evaluation too, where nothing is stored
         next_state = (action, next_obs)
         if train:
             agent.store(state, action, reward, next_state, terminal=False)  # end of data is a truncation

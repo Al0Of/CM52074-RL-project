@@ -207,6 +207,34 @@ With the `ranked` profile at spread 20 the largest weight is only 0.89, and L st
 
 **Difference in convergence speed:** The same seed reached the optimum at different speeds in the two environments, so a single seed's learning speed is not reproducible across platforms. The cause has not been isolated. A plausible but untested explanation is floating-point differences between library builds and CPUs, compounded over training. The test therefore checks only the outcome after 20 episodes. Comparisons of learning speed between variants should use several seeds in a single pinned environment.
 
-**Value check** (`tests/test_td3_agent.py`; 5-step episodes, reward 1 per step, γ 0.9, measured on the final code): bootstrapping through truncation learns 9.91 (expected 10), and all-terminal transitions learn 1.000 (expected 1). Treating data-end as terminal, the original DDPG behaviour, learns 3.38, well outside the test's ±10 % tolerance.
+**Value check** (`tests/test_td3_agent.py`; 5-step episodes, reward 1 per step, γ 0.9, measured on the final code): bootstrapping through truncation learns 9.91 (expected 10), and all-terminal transitions learn 1.000 (expected 1). Treating data-end as terminal learns 3.38, well outside the test's ±10 % tolerance. This mutation is the naive correction the test guards against, not the original notebook's behaviour: `DDPG/DDPG.ipynb` stores `done` but ignores it in the target (`y = rewards + gamma * target_q`), so it bootstraps from every transition. That happens to be right for truncation, but it would also bootstrap through genuine terminal states such as bankruptcy.
 
 **Corrections after review:** bankruptcy now raises `UnexpectedBankruptcyError` instead of ending the episode quietly. Stored experience is copied and read-only. Non-finite scores, rewards, targets and losses raise `NonFiniteValueError`. Each correction has a regression test that fails when the correction is reverted. The independent review covered the earlier 20-test version; the suite now has 38 tests, and the local learning curve is unchanged.
+
+### VAL-002 — Configurable TD3: twin critics, delayed updates, target smoothing (synthetic)
+
+**Status:** Core mechanisms accepted in an independent review against Fujimoto et al. (2018); the reviewer also reproduced all 60 EXP-002 configurations and the five verdicts (largest discrepancy about 6e-8). Final corrections below were made after that review. Synthetic data only: this says nothing about financial performance.
+
+**Code:** `scripts/TD3.py`. Switches: `num_critics` (1 or 2), `policy_delay` (counted in completed critic updates), `target_smoothing` (`none`, `logit`, `projection`) with clipped Gaussian noise from its own seeded generator. Tests: `tests/test_td3_mechanisms.py`, `tests/test_td3_learning.py`, plus the VAL-001 tests. Same pinned environment as VAL-001. Full suite: 117 tests passed locally (855 s, warnings as errors).
+
+**What the tests establish:** independent critic initialisation; the target is the minimum of the target critics, both evaluated on one shared (smoothed) action, and both critics regress on that same detached target; the actor gradient flows through critic 1 only; actor and target updates happen every `policy_delay` completed critic updates, with exact Polyak updates; smoothed actions are feasible, noise is clipped, and smoothing is used only for Bellman targets; exploration noise is unaffected by smoothing; runs are reproducible. Single-critic DDPG with every switch off is bitwise identical to commit `3bd2383` (parameter fingerprint over three training episodes).
+
+**Corrections after review:** a zero smoothing std or clip bound now bypasses smoothing entirely (bitwise the unsmoothed target, no noise drawn; previously projection differed by rounding, up to 1e-5); each target critic's estimates are checked before the minimum, which could hide +inf in one critic; non-finite hyperparameters and exploration-noise settings are rejected; generated actions and evaluation rewards are checked. Reverting any one correction makes at least one regression test fail.
+
+**Learning results** (seed 0, exploration noise 0.5, deterministic evaluation on three held-out episodes; reward per step):
+
+| Task | Variant | Curve | Result |
+|---|---|---|---|
+| Bandit (optimum 0.995), every 10 episodes | twin DDPG | 0.860, 0.995, 0.995 | passed |
+| | TD3-logit | 0.001, 0.994, 0.995 | passed |
+| | TD3-projection | 0.002, 0.994, 0.995 | passed |
+| Delayed execution (optimum 0.975), every 10 episodes | DDPG, twin DDPG | 0.975 from episode 20 | passed |
+| | TD3-logit | −0.001, −0.013, −0.077, −0.475, −0.490, −0.036, +0.325, +0.973 | passed at episode 80 |
+| | TD3-projection | 0.975 from episode 50 | passed |
+| Delayed execution, γ = 0 control | DDPG | about 0 | passed (no learning signal) |
+
+The delayed-execution task is the multi-step check: an action affects only the next step's reward, so a myopic agent cannot learn it. A first multi-step design, in which the γ = 0 control also learned, was rejected.
+
+**Exploratory development probes** (`experiments/results/TD3-development-probes/`, not pre-registered): episodes to reach 90 % of the delayed-task optimum on seeds 0/1/2 were DDPG 20/20/20, twin DDPG 20/50/20, TD3-logit 80/30/50, TD3-projection 50/60/30. TD3-logit sat at −0.48 to −0.49 for 10–20 episodes in seeds 0 and 2 before recovering; the cause has not been investigated. The bandit was probed on seed 0 only.
+
+**Limitations:** three seeds on easy synthetic tasks cannot rank the variants; TD3's slower learning here may come from the halved actor-update rate or the more cautious twin-critic target, neither tested. Smoothing settings are provisional and untuned. Nothing has run on CUDA or real data.
