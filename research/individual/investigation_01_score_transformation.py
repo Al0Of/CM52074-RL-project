@@ -66,7 +66,8 @@ import torch.nn.functional as F
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TD3_NOTEBOOK = REPO_ROOT / "TD3" / "TD3_1.ipynb"
-DDPG_NOTEBOOK = REPO_ROOT / "DDPG" / "DDPG1.ipynb"
+# Renamed upstream (bf16bb1, content unchanged): prefer the new name, fall back to the old one.
+DDPG_NOTEBOOK_CANDIDATES = (REPO_ROOT / "DDPG" / "DDPG_outdated.ipynb", REPO_ROOT / "DDPG" / "DDPG1.ipynb")
 
 DTYPES = (torch.float32, torch.float64)
 # Two allocations of the same state count as "identical" when their max
@@ -148,7 +149,10 @@ def load_production():
     exec(compile(method_src, f"TD3_1.ipynb[cell {method_idx}]", "exec"), ns)
     ns["device"] = torch.device("cpu")  # the cell picks CUDA when available; this diagnostic is CPU-only
 
-    ddpg_cells = _notebook_cells(DDPG_NOTEBOOK)
+    ddpg_notebook = next((p for p in DDPG_NOTEBOOK_CANDIDATES if p.exists()), None)
+    if ddpg_notebook is None:
+        raise FileNotFoundError(f"none of {[str(p.relative_to(REPO_ROOT)) for p in DDPG_NOTEBOOK_CANDIDATES]} exists")
+    ddpg_cells = _notebook_cells(ddpg_notebook)
     _, ddpg_method_src = _unique_code_cell(ddpg_cells, "#@title DDPG Method Class")
     td3_get_action = _get_action_source(method_src)
     info = {
@@ -160,6 +164,7 @@ def load_production():
         "max_long": ns["max_long"],
         "max_short": ns["max_short"],
         "get_action_source": td3_get_action,
+        "ddpg_notebook": ddpg_notebook.relative_to(REPO_ROOT).as_posix(),
         "ddpg_get_action_identical": td3_get_action == _get_action_source(ddpg_method_src),
     }
     return ns, info
