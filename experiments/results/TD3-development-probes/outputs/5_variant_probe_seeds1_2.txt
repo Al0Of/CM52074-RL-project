@@ -1,0 +1,8 @@
+delayed  ddpg  seed 1: +0.04 +0.97 +0.98 +0.98 +0.98 +0.98 +0.98 +0.98  counts {'critic': 3937, 'actor': 3937, 'target': 3937} [162s]
+delayed  td3P  seed 1: +0.00 +0.00 +0.00 +0.02 +0.03 +0.91 +0.97 +0.97  counts {'critic': 3937, 'actor': 1968, 'target': 1968} [186s]
+delayed  td3L  seed 1: +0.00 +0.00 +0.97 +0.97 +0.98 +0.98 +0.98 +0.98  counts {'critic': 3937, 'actor': 1968, 'target': 1968} [186s]
+delayed  twin  seed 1: -0.00 +0.00 +0.00 +0.03 +0.97 +0.98 +0.98 +0.98  counts {'critic': 3937, 'actor': 3937, 'target': 3937} [212s]
+delayed  ddpg  seed 2: -0.01 +0.97 +0.98 +0.98 +0.98 +0.98 +0.98 +0.98  counts {'critic': 3937, 'actor': 3937, 'target': 3937} [161s]
+delayed  td3P  seed 2: +0.00 +0.07 +0.97 +0.98 +0.98 +0.98 +0.98 +0.98  counts {'critic': 3937, 'actor': 1968, 'target': 1968} [187s]
+delayed  td3L  seed 2: +0.00 +0.00 -0.49 -0.49 +0.98 +0.98 +0.98 +0.98  counts {'critic': 3937, 'actor': 1968, 'target': 1968} [190s]
+delayed  twin  seed 2: +0.03 +0.98 +0.98 +0.98 +0.98 +0.98 +0.98 +0.98  counts {'critic': 3937, 'actor': 3937, 'target': 3937} [215s]

@@ -1,0 +1,3 @@
+follow the winner (one-hot): 0.635
+equal weights, never trade : -0.040
+buy first winner and hold  : 0.057
