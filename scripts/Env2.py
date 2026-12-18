@@ -22,6 +22,7 @@ class Enviroment:
     subset_size: int = 10
     start_date: str = "2016-01-01"
     end_date: str = "2026-01-01"
+    train_split: int = 0
     cash: int = int(1e6)
     max_long: float = 1.0
     max_short: float = -0.0
@@ -128,12 +129,12 @@ class Enviroment:
             raise ValueError("Expected yfinance MultiIndex columns (Price, Ticker).")
 
         self.raw["Volume"] = np.log(self.raw["Volume"])
-        self.raw = self.raw.ffill().bfill().dropna(axis=1, how="all")
+        self.raw = self.raw.ffill().dropna(axis=0, how="all")
         # Use a timezone-naive index consistently for features, prices and splits.
         if isinstance(self.raw.index, pd.DatetimeIndex) and self.raw.index.tz is not None:
             self.raw.index = self.raw.index.tz_localize(None)
         close = self.raw["Close"].copy()
-        self.Y = close.drop(columns=["^IRX"])
+        self.Y = close
 
         feature_fields = ["Open", "High", "Low", "Close"]
         self.raw.loc[:, pd.IndexSlice[feature_fields, :]] = (
@@ -144,46 +145,48 @@ class Enviroment:
 
         if "^IRX" not in close.columns:
             raise RuntimeError("The ^IRX interest-rate series is missing after filtering.")
-        self.X = self.raw.drop(columns=["^IRX"], level=0)
-
-        # Calculate global statistics for each feature across all tickers.
-        self.mean = pd.Series({
-            f: self.X.xs(f, axis=1, level=1).stack().mean()
-            for f in self.features
-        })
-
-        self.std = pd.Series({
-            f: self.X.xs(f, axis=1, level=1).stack().std()
-            for f in self.features
-        })
-
-        # Normalize all tickers using the same feature-specific statistics.
-        for feature in self.features:
-            cols = self.X.columns.get_level_values(1) == feature
-            self.X.loc[:, cols] = (
-                self.X.loc[:, cols] - self.mean[feature]
-            ) / (self.std[feature] + 1e-8)
-
-        # Flatten columns.
-        self.X.columns = self.X.columns.to_flat_index()
+        self.X = self.raw
 
         self.tickers = list(self.Y.columns)
-
+        
         # Divide the complete period into consecutive segments.
         n = len(self.X)
         boundaries = np.round(
             np.cumsum([0] + list(self.fractions)) * n
         ).astype(int)
-
+        
         self.X_splits = []
         self.Y_splits = []
-
+        
         for i in range(len(self.fractions)):
             start = boundaries[i]
             end = boundaries[i + 1]
-
+        
             self.X_splits.append(self.X.iloc[start:end].copy())
             self.Y_splits.append(self.Y.iloc[start:end].copy())
+        
+        # Calculate feature-specific statistics using only the training split.
+        self.mean = pd.Series({
+            f: self.X_splits[self.train_split].xs(f, axis=1, level=1).stack().mean()
+            for f in self.features
+        })
+        
+        self.std = pd.Series({
+            f: self.X_splits[self.train_split].xs(f, axis=1, level=1).stack().std()
+            for f in self.features
+        })
+        
+        # Normalize all splits using training-set statistics.
+        for split in self.X_splits:
+            for feature in self.features:
+                cols = split.columns.get_level_values(1) == feature
+                split.loc[:, cols] = (
+                    split.loc[:, cols] - self.mean[feature]
+                ) / (self.std[feature] + 1e-8)
+        
+        # Flatten columns.
+        for i in range(len(self.X_splits)):
+            self.X_splits[i].columns = self.X_splits[i].columns.to_flat_index()
 
         return self
 
@@ -230,7 +233,7 @@ class Enviroment:
         return self.envs
 
     def get_action(self,scores,temperature=1,noise_std=0):
-        scores=scores/(scores.std()+1e-8)
+        scores=scores/(scores.std(dim=-1)+1e-8)
         scores = scores+noise_std * torch.randn_like(scores)
         short_action = self.max_short * F.softmax(-temperature*scores, dim=-1)
         long_action = self.max_long * F.softmax(temperature*scores, dim=-1)
