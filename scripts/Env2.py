@@ -134,7 +134,7 @@ class Enviroment:
         if isinstance(self.raw.index, pd.DatetimeIndex) and self.raw.index.tz is not None:
             self.raw.index = self.raw.index.tz_localize(None)
         close = self.raw["Close"].copy()
-        self.Y = close
+        self.Y = close.drop(columns=["^IRX"])
 
         feature_fields = ["Open", "High", "Low", "Close"]
         self.raw.loc[:, pd.IndexSlice[feature_fields, :]] = (
@@ -145,7 +145,7 @@ class Enviroment:
 
         if "^IRX" not in close.columns:
             raise RuntimeError("The ^IRX interest-rate series is missing after filtering.")
-        self.X = self.raw
+        self.X = self.raw.drop(columns=["^IRX"])
 
         self.tickers = list(self.Y.columns)
         
