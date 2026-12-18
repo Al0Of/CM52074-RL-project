@@ -20,7 +20,8 @@ DEFAULT_CONSTITUENTS_URL = (
 @dataclass
 class Enviroment:
     subset_size: int = 10
-    period: str = "1y"
+    start_date: str = "2016-01-01"
+    end_date: str = "2026-01-01"
     cash: int = int(1e6)
     max_long: float = 1.0
     max_short: float = -0.0
