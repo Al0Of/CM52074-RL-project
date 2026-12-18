@@ -1,6 +1,6 @@
 # Env2 development runs
 
-Only the generated OHLCV smoke test has been authorised.
+EXP-003 is a provisional individual study. Run from the repository root.
 The entry point reads a local CSV only. It has no download or test mode.
 
 ## Minimal smoke test
@@ -41,11 +41,12 @@ cash and holdings. Stop on unexpected results. Do not use test performance.
   All broker records are written. Training resets at data exhaustion until
   the budget is reached. Data exhaustion and the final budget cutoff are
   truncations. The episode counter counts completed episodes only.
-- Validation accepts `--policy trained|untrained|equal-rebalance|random`.
+- Validation accepts `--policy trained|untrained|equal-rebalance|random|buy-hold`.
   Both actor options require a checkpoint. The untrained actor uses its
   original seed. Random uses a private generator seeded by `--seed`.
-  Equal rebalancing resubmits equal weights each step. No buy-and-hold
-  policy is offered pending a verified no-trade instruction. Use the same
+  Equal rebalancing resubmits equal weights each step. Buy-and-hold submits
+  equal weights once and suppresses further orders after entry. Its complete
+  trace must pass the constant-quantity and zero-further-trades audit. Use the same
   snapshot and budget for comparisons. Validation stops at data exhaustion.
 - Each directory records `run.json`, `steps.jsonl` and, on successful
   completion, `completed.json`. Training always adds `actor.pt` for inference.
@@ -62,23 +63,52 @@ cash and holdings. Stop on unexpected results. Do not use test performance.
   runs. Checkpoint validation rejects mismatches. Broker wealth already
   includes execution costs. Never subtract them a second time.
 
-## Boundaries requiring group agreement
+## Provisional individual execution and data decisions
 
-Env2 prepares the full snapshot with the notebook's 60/20/20 fractions
-and training split zero. Only the selected development broker is built.
-Full-period coverage filtering still affects asset selection. This does
-not establish a point-in-time universe. Verify the approved universe and
-leading missing prices before substantive runs.
+The runner cuts off the reserved last 20% before Env2 sees any rows and
+passes the adjusted fractions that preserve the original 60/20/20 boundaries.
+Only the requested broker is built. The asset list is fixed and coverage
+filtering disabled. Env2 applies causal forward fill, OHLC percentage changes
+and log volume. Its ^IRX input is an excluded constant placeholder. Cash earns zero.
 
 Env2 owns normalisation. The adapter checks recomputed training statistics
 against the checkpoint and sends already transformed observations directly
 to the actor. The existing pending-action state and softmax policy are unchanged.
-The runner records each broker's actual log-return scale, clipping and risk
-aversion without overriding them. The scales can differ between splits.
-Use broker net liquidation value for wealth. Reward totals need not be
-comparable across splits.
+The runner sets both brokers' scale to the training mean of per-asset
+sample standard deviations of daily log price changes. Reward clipping
+and risk aversion are inherited. Use broker net liquidation value for wealth.
+All paths sell first and charge commissions. Eligible purchases are resized
+proportionally against live cash. The optional `--reserve` flag on both
+commands selects the zero-threshold 0.1% reserve sensitivity rule.
 
-## Generated OHLCV smoke result
+## Reproduce EXP-003
+
+Keep the approved archive outside Git. Use the versioned download and timestamp
+in the private manifest. Name the archive prices.zip. Run in a CUDA-enabled
+Python environment with tradingenv 0.1.3, the test dependencies and matplotlib.
+The pilot used one CPU thread. Use a fresh run directory.
+
+```powershell
+$d = "../CM52074-EXP003"
+$r = "$d/reproduction"
+$env:OMP_NUM_THREADS = "1"
+$env:MKL_NUM_THREADS = "1"
+python -m experiments.history $d "2026-12-18T17:05:34.167413Z"
+foreach ($v in "ddpg","twin","logit","projection") {
+    python -m experiments.financial train --data "$d/ohlcv.csv" --out "$r/pilot/$v" --variant $v --device cuda --steps 5000 --seed 0
+    foreach ($n in 1000,2000,3000,4000,5000) {
+        $file = if ($n -eq 5000) { "actor.pt" } else { "actor-$n.pt" }
+        python -m experiments.financial validate --data "$d/ohlcv.csv" --out "$r/validation/$v-$n" --policy trained --checkpoint "$r/pilot/$v/$file" --steps 503
+    }
+}
+foreach ($b in "equal-rebalance","buy-hold","random") {
+    python -m experiments.financial validate --data "$d/ohlcv.csv" --out "$r/validation/$b" --policy $b --steps 503
+}
+python -m experiments.financial validate --data "$d/ohlcv.csv" --out "$r/validation/untrained" --policy untrained --checkpoint "$r/pilot/ddpg/actor.pt" --steps 503
+python -m experiments.pilot_report $r "$r/summary"
+```
+
+## Historical record of the generated OHLCV smoke result before EXP-003
 
 Seed 2026 generated 200 business days for ten simulated assets and a
 simulated ^IRX series. Training used seed 0. The runner built only the

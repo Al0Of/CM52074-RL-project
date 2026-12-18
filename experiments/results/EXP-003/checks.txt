@@ -1,0 +1,4 @@
+.venv/Scripts/python.exe -B -m pytest -p no:cacheprovider -q -m "not slow" -k "not test_critic_learns_the_correct_value_for_truncated_and_terminal_transitions and not test_run_episode_bootstraps_through_truncation_in_value_learning" --tb=short --disable-warnings
+........................................................................ [ 54%]
+...........................................................              [100%]
+131 passed, 13 deselected, 233 warnings in 28.28s

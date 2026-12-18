@@ -52,7 +52,17 @@ def test_validation_only(monkeypatch):
         raw.to_csv(path)
         market, env, data = financial.prepare(path, "train")
         assert constructed.pop() == (dates[0], dates[89])
-        assert len(market.X_splits) == len(market.Y_splits) == 3
+        assert len(market.X_splits) == len(market.Y_splits) == 2
+        assert data["split"]["reserved_rows"] == 30
+        assert data["reward"]["scale"] == np.log(market.Y_splits[0]).diff().std().mean()
+        altered = raw.copy()
+        altered.iloc[90:] *= 1.5
+        other = root / "changed.csv"
+        altered.to_csv(other)
+        _, _, changed = financial.prepare(other, "validate")
+        assert constructed.pop() == (dates[90], dates[119])
+        for key in ("mean", "scale", "reward", "assets", "features"):
+            assert changed[key] == data[key]
         with pytest.raises(ValueError, match="dates"):
             preprocessing(market, selected=(1, env))
         checkpoint = root / "fixture.pt"
@@ -77,7 +87,7 @@ def test_validation_only(monkeypatch):
             meta = json.loads((out / "run.json").read_text())["data"]
             assert meta["sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
             assert meta["mean"] == data["mean"] and meta["scale"] == data["scale"]
-            assert meta["reward"]["scale"] != data["reward"]["scale"]
+            assert meta["reward"]["scale"] == data["reward"]["scale"]
             rows = [json.loads(line) for line in (out / "steps.jsonl").read_text().splitlines()]
             assert len(rows) == 3 and rows[0]["trades"] == 0
             assert rows[1]["value"] > 0 and len(rows[1]["executed"]) == 10

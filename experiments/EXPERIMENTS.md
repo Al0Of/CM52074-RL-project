@@ -2,6 +2,30 @@
 
 Record experiments when they are conducted, including unsuccessful runs where informative. Use the structure below consistently. Store actual results and figures in `experiments/results/` when available, and link to them from the corresponding entry. Keep final-test evaluation separate from development and validation.
 
+## EXP-003 — Provisional individual financial pilot
+
+Protocol fixed before inspecting financial returns. See the [branch specification](../docs/PROJECT_SPECIFICATION.md)
+and [execution comparison](results/Env2-negative-cash/README.md). No group approval implied.
+Does the learned policy improve validation wealth relative to its
+initialisation and equal rebalancing after costs? Compare corrected DDPG,
+twin DDPG, TD3-logit and TD3-projection with the existing model and agent
+presets, seed 0, 5,000 interactions each. Keep batch 64, gamma 0.99, tau
+0.005, actor/critic rates 0.0001/0.001, replay capacity 10,000, constant
+Gaussian score noise 0.1 and TD3 delay 2 with the existing smoothing settings.
+Evaluate frozen actors at 1,000, 2,000, 3,000, 4,000 and 5,000 steps over
+the entire actionable validation period. Compare seed-0 untrained, equal
+rebalance, seed-0 Dirichlet random and equal buy-and-hold if verified.
+No tuning or test evaluation. One seed cannot establish superiority.
+
+**Completed 18 December 2026.** All 20 frozen checkpoints trailed the
+untrained actor (+9.06%). Final returns in protocol order were −98.62%,
+−95.88%, −97.97% and −93.51%. High turnover and the 1% quoted spread
+dominated realised wealth changes. The broker verified buy-and-hold after
+entry. No material constraint violations occurred. See the [report and
+curves](results/EXP-003/README.md), [methods, interrupted attempts and
+corrections](results/EXP-003/METHODS.md) and [all validation
+results](results/EXP-003/validation.csv).
+
 ## Planned experiments
 
 The following is an example of the proposed format, not an experiment that has been run or a finalised plan.

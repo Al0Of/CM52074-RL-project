@@ -6,6 +6,26 @@ Draft for group review · 14 December 2026 · Submission: 7 January 2027, 20:00 
 
 This document proposes a common problem and experimental protocol. Values marked proposed and the decisions below require group agreement; they are not an approved configuration. Preserve existing teammate implementations. Financial outcomes are simulations, not evidence of live profitability.
 
+## Provisional individual branch protocol for EXP-003
+
+These pilot choices apply only to the individual RL investigation. Group approval remains open.
+Use the ten tickers beginning I through N in the [2015 Dow table](https://www.fool.com/investing/general/2015/05/18/the-30-dow-jones-stocks.aspx)
+(IBM, INTC, JNJ, JPM, KO, MCD, MMM, MRK, MSFT, NKE). This retrospective rule
+does not certify a survivorship-free universe. Use daily adjusted OHLC and vendor
+volume from 2016-01-01 through 2025-12-31, chronological 60/20/20, causal
+forward filling and training-only feature statistics and log reward scale.
+Reserve the last split for future work. Keep the seven-day shared attention
+input, previous pending target and unscaled softmax with inverse temperature 1.
+Pending targets can differ from actual positions because of delay, drift,
+thresholds and affordability. Hidden holdings may make the state partially
+observable. Defer strategic cash and observation changes until after the pilot.
+
+Use long-only fractional shares, no borrowing, one-step delay, 2% order threshold,
+sales before proportional funding of eligible purchases including fees, no reserve,
+commission 0.0002, quoted spread 0.01, zero fixed fees and zero cash interest.
+Apply identical rules to comparators. See [EXP-003](../experiments/EXPERIMENTS.md)
+for the individual pilot schedule. The earlier discussion below remains for group review.
+
 ## Research objective
 
 Investigate whether continuous-control reinforcement learning can learn useful portfolio allocations after trading costs, whether TD3's mechanisms improve learning stability and sample efficiency relative to DDPG, and how performance changes out of sample. An explicit risk-sensitive objective or constraint is needed to assess risk-aware learning; log returns or generalisation alone do not establish it.

@@ -19,7 +19,7 @@ def score_gaps(scores, inverse_temperature):
 
 
 @contextmanager
-def observe(agent, enabled):
+def observe(agent, enabled, *, capture_weights=False):
     row = {}
     if not enabled:
         yield row
@@ -45,6 +45,8 @@ def observe(agent, enabled):
             handle.remove()
     scores = outputs["scores"]
     weights = agent.policy(scores)
+    if capture_weights:
+        row["clean_weights"] = weights.squeeze(0).cpu().numpy()
     row.update(score_gaps(scores, agent.config.inverse_temperature),
                saturated=bool(weights.max() >= 0.99))
     if "target" in outputs:
