@@ -233,7 +233,7 @@ class Enviroment:
         return self.envs
 
     def get_action(self,scores,temperature=1,noise_std=0):
-        scores=scores/(scores.std(dim=-1)+1e-8)
+        scores=scores/(scores.std(dim=-1).unsqueeze(-1)+1e-8)
         scores = scores+noise_std * torch.randn_like(scores)
         short_action = self.max_short * F.softmax(-temperature*scores, dim=-1)
         long_action = self.max_long * F.softmax(temperature*scores, dim=-1)
