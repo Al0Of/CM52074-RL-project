@@ -41,6 +41,16 @@ cash and holdings. Stop on unexpected results. Do not use test performance.
   All broker records are written. Training resets at data exhaustion until
   the budget is reached. Data exhaustion and the final budget cutoff are
   truncations. The episode counter counts completed episodes only.
+- EXP-005 adds `--state original|holdings` (default original) and
+  `--network-snapshots` to training. Holdings-aware runs read the broker's
+  actual risky weights after reset (all zero) and after every step. Those
+  weights become the third state component for the next decision, in the
+  actor input, replay and target networks. `--network-snapshots` stores critics
+  and target networks in every `actor-N.pt` and `actor.pt` (kind `networks`)
+  for offline critic diagnostics. Validation rebuilds the recorded
+  architecture from the checkpoint and supplies holdings only to
+  holdings-aware actors. Step logs add `exploration_max` and
+  `exploration_threshold_assets` (assets whose noisy target moved at least 2%).
 - Validation accepts `--policy trained|untrained|equal-rebalance|random|buy-hold`.
   Both actor options require a checkpoint. The untrained actor uses its
   original seed. Random uses a private generator seeded by `--seed`.

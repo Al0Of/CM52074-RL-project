@@ -243,7 +243,8 @@ class Agent:
 
     @torch.no_grad()
     def select_action(self, state, noise: bool) -> np.ndarray:
-        """state = (pending action (O,), observation (W, O*F)). Deterministic if noise=False."""
+        """state = (pending action (O,), observation (W, O*F)[, actual risky weights (O,)]).
+        Deterministic if noise=False."""
         tensor_state = self.replay_buffer.state_to_tensor(state)
         with _eval_mode(self.actor):
             scores = self.actor(tensor_state).squeeze(0)
@@ -267,8 +268,10 @@ class Agent:
         Stores read-only copies of every array."""
         reward = float(reward)
         check_finite("reward", reward)
-        self.replay_buffer.add(((_frozen_copy(state[0]), _frozen_copy(state[1])), _frozen_copy(action), reward,
-                                (_frozen_copy(next_state[0]), _frozen_copy(next_state[1])), float(terminal)))
+        if len(state) != len(next_state):
+            raise ValueError("state and next state must have the same components")
+        self.replay_buffer.add((tuple(_frozen_copy(x) for x in state), _frozen_copy(action), reward,
+                                tuple(_frozen_copy(x) for x in next_state), float(terminal)))
 
     # -- learning -------------------------------------------------------------
     def target_noise(self, shape) -> torch.Tensor:
@@ -357,16 +360,24 @@ class Agent:
 
 
 def build_agent(num_assets: int, num_features: int, config: AgentConfig = AgentConfig(),
-                model_kwargs: Optional[dict] = None) -> Agent:
+                model_kwargs: Optional[dict] = None, state: str = "original") -> Agent:
     """Seed everything, then build the shared attention Actor/Critic with identical settings.
     Critics are initialised independently (consecutive draws from the seeded generator);
-    the actor and critic 1 are identical across variants with the same seed."""
+    the actor and critic 1 are identical across variants with the same seed.
+    state="holdings" (EXP-005B, scripts/holdings.py) adds actual pre-decision holdings to
+    the state of both networks; with the same seed its untrained networks compute exactly
+    the same function as the original ones. Only that variant records `state` in
+    `architecture`, so original-state metadata is unchanged and old checkpoints load."""
+    from scripts.holdings import models
+    actor_cls, critic_cls, buffer_cls = models(state)
     kwargs = dict(DDPG_NOTEBOOK_MODEL_KWARGS if model_kwargs is None else model_kwargs)
     seed_everything(config.seed)
-    actor = Actor(F=num_features, num_stocks=num_assets, **kwargs)
-    critics = [Critic(F=num_features, num_stocks=num_assets, **kwargs) for _ in range(config.num_critics)]
-    agent = Agent(actor, critics, config, num_assets=num_assets)
+    actor = actor_cls(F=num_features, num_stocks=num_assets, **kwargs)
+    critics = [critic_cls(F=num_features, num_stocks=num_assets, **kwargs) for _ in range(config.num_critics)]
+    agent = Agent(actor, critics, config, num_assets=num_assets, replay_buffer=buffer_cls())
     agent.architecture = dict(num_assets=num_assets, num_features=num_features, model_kwargs=kwargs)
+    if state != "original":
+        agent.architecture["state"] = state
     return agent
 
 

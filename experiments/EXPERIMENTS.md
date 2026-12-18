@@ -26,6 +26,125 @@ curves](results/EXP-003/README.md), [methods, interrupted attempts and
 corrections](results/EXP-003/METHODS.md) and [all validation
 results](results/EXP-003/validation.csv).
 
+## EXP-004 — Provisional cost sensitivity and critic diagnostics
+
+**Completed 18 December 2026** on the frozen EXP-003 seed-0 runs. Offline
+replay only; no retraining. Frozen submissions replayed across seven quoted
+spreads: the actors still turned over 564–825 times wealth at zero spread.
+Critic 1's mean range over five candidate allocations was 21–72 times
+smaller than the range of 20-step bootstrapped references (not true Q). Paired
+broker histories with bit-identical observations and pending vectors carried
+different execution costs, demonstrating that the state omits actual
+holdings. All 20,000 replay transitions were aligned. See the
+[report](results/EXP-004/README.md); archive `EXP-004-diagnostics.zip`
+(SHA-256 `4904f5b1…09fd`) matches the repository files.
+
+## EXP-005 — Holdings-aware portfolio learning (pre-registered protocol)
+
+Provisional individual research decisions, recorded 18 December 2026 before
+any EXP-005 result was inspected. No group approval implied. No new
+algorithm, reward, cost or hyperparameter change. Test split untouched.
+
+**Question.** Does adding actual pre-decision holdings to the state improve
+critic action discrimination and financial learning, with everything else
+unchanged?
+
+**Hypotheses.** H1 actual holdings improve critic action discrimination.
+H2 holdings-aware agents prefer expensive reallocations less often. H3 they
+turn over less and pay less execution cost. H4 TD3-projection benefits more
+than corrected DDPG. H5 the existing critic architecture can represent
+execution-cost differences between candidate allocations when given
+sufficient information.
+
+**State variant (EXP-005B).** `scripts/holdings.py`, selected by
+`--state holdings`. State `(pending, window, held)`: `held` is the broker's
+actual risky weights read before the decision (all zero after reset); cash
+is derived as `1 - sum(held)` and checked against the broker's cash weight.
+Each asset's per-stock input gains `[held_i, cash]` in both actor and critic.
+Only the first layer of the actor head and of the critic's `phi` widen
+(+64 parameters each). New columns start at zero and original columns keep
+the original seeded initialisation, so untrained holdings-aware networks
+compute exactly the original functions. Chris's model and buffer files are
+subclassed, not modified. Original-state runs keep the previous code path
+and metadata.
+
+**EXP-005A, supervised representational capacity.** Generated OHLCV (ten
+assets), Env2 preprocessing and the EXP-003 broker rules (1% spread, 2 bp
+commission, 2% threshold, one-step delay, sales first, proportional
+funding). Training histories use the generated training split. Held-out
+histories use later dates and independent submission streams. Candidate
+families include repeat, equal, concentrated, near-complete replacement,
+sub-threshold, around-threshold and medium reallocations and Dirichlet
+draws. Held-out candidates use fresh draws and three unseen families. Alias
+pairs share date, window and pending vector but differ in actual holdings.
+Target: the two-fill execution diagnostic
+`E2 = -[log(post_t/pre_t) + 0.99 log(post_t+1/pre_t+1)] / scale`, where
+the first fill executes the pending target and the second executes the
+candidate one step later. Subsequent submissions are held at the candidate.
+Market returns are excluded. E2 is not a Q-value. Chris's `Critic` and
+`HoldingsCritic` use identical settings, seeds 0–2, Adam 1e-3, batch 64 and
+6,000 MSE updates. Measures: held-out RMSE and R², within-state pairwise
+ranking accuracy, predicted vs true contrasts, finite-difference agreement
+along simplex directions, autograd directional sensitivity and alias-pair
+error.
+*Decision rule:* holdings improve representational capacity if held-out
+within-state ranking accuracy rises by at least 5 points in all three seeds
+or alias-pair difference RMSE falls by at least 50%. If both representations
+fall below 75% ranking accuracy or below 0.5 contrast R², investigate the
+architecture before RL runs.
+
+**EXP-005C, controlled financial comparison.** A DDPG original, B DDPG
+holdings, C TD3-projection original, D TD3-projection holdings. Seeds 0, 1
+and 2, 5,000 interactions, validation over the full actionable validation
+period at 1,000–5,000. EXP-003 protocol otherwise unchanged. All 12 runs use
+one pinned CPU environment, one thread. **The EXP-003 seed-0 CUDA runs are
+not reused.** Their configuration, data and preprocessing match, but the
+CUDA exploration noise stream differs from the CPU stream from the first
+action (maximum weight difference 0.022 at step 1). They also lack
+intermediate critics. They remain a cross-device reference.
+
+**Critic diagnostics.** At 1,000, 3,000 and 5,000 interactions, reuse the
+EXP-004 design: validation indices 12, 41, …, 447, candidates repeat, equal,
+concentrated, replacement and actor, matched smoothing draws. Two histories:
+the common seed-0 Dirichlet history (identical for all twelve runs) and each
+checkpoint's own validation history. Continuations: frozen online policy
+(realised G_h), target policy with bootstrap tail (Y_h, a reference, not
+true Q), and held-fixed submissions (short-horizon execution diagnostic).
+Also replay-state action sensitivity and holdings sensitivity.
+
+**Decision criteria.** H1: Q1 pairwise agreement with realised G20 and with
+the held-fixed diagnostic improves for holdings agents, paired by seed, in
+at least two of three seeds per algorithm. H2: fewer cases where Q1 prefers
+a candidate that costs more and earns less than repeat. H3: lower final
+turnover in at least two of three paired seeds. H4: the paired holdings
+effect is larger for TD3-projection than for DDPG. Net financial
+improvement is assessed on final validation log wealth, paired by seed.
+Profitability is not required. Three seeds give preliminary repeatability
+evidence only.
+
+**EXP-005A outcome (recorded before any EXP-005C result was inspected).**
+Both representations ranked held-out candidates by execution cost in 94–96%
+of untied pairs, with contrast slope near 1. H5 supported. Holdings did not
+raise ranking accuracy (ranking rule not met) but cut alias-pair difference
+error by 76–85% and raised level R² from about 0.35 to 0.96–0.98 (alias rule
+met). The escalation condition was not triggered, so the RL runs proceeded.
+Prediction stated now: holdings mainly inform the action-independent
+pending-fill cost, so RL action discrimination may change little. See the
+[EXP-005A report](results/EXP-005A/README.md).
+
+**EXP-005C completed 18 December 2026.** All 60 trained checkpoints lost
+60–98% of validation wealth; the untrained actor gained 9.1–9.6%. Paired
+holdings effects on final log wealth: DDPG −1.65 / +1.12 / +1.37 (seeds 0/1/2),
+TD3-projection −0.26 / −1.39 / +0.59. Turnover fell in 2/3 DDPG seeds and
+1/3 TD3 seeds; the lowest-turnover runs had saturated onto one asset. RL
+critics ordered candidates at near-chance agreement (seed means 0.43–0.64)
+even against the direct execution cost, with Q1 ranges 60–1,470 times smaller
+than bootstrapped references. H1, H2 and H4 not supported; H3 partial for
+DDPG only; H5 supported. Per the decision rule, investigate action
+conditioning and the learning signal (delayed credit, action coverage,
+saturation) before larger runs. CPU reruns replaced the EXP-003 CUDA seed-0
+runs (different noise stream). See the [EXP-005 report](results/EXP-005/README.md).
+
 ## Planned experiments
 
 The following is an example of the proposed format, not an experiment that has been run or a finalised plan.

@@ -38,11 +38,17 @@ def bind_policy(policy, market, *, selected=None):
             raise ValueError(f"Env2 differs from checkpoint: {key}")
     shape = metadata["window"], len(metadata["assets"]) * len(metadata["features"])
 
-    def act(pending, obs):
+    def act(pending, obs, held=None):
+        """held: actual pre-decision risky weights, used only by holdings-aware actors."""
         if np.shape(obs) != shape or np.shape(pending) != (len(metadata["assets"]),):
             raise ValueError("unexpected Env2 observation or pending action shape")
-        return policy.preprocessed(pending, np.asarray(obs, dtype=np.float32))
+        if not policy.holdings_aware:
+            held = None
+        elif np.shape(held) != (len(metadata["assets"]),):
+            raise ValueError("holdings-aware actor needs actual risky weights")
+        return policy.preprocessed(pending, np.asarray(obs, dtype=np.float32), held)
 
+    act.policy = policy
     return act
 
 

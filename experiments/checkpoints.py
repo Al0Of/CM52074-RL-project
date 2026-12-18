@@ -8,7 +8,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from scripts.TD3 import Actor, AgentConfig, ReplayBuffer, build_agent, check_finite, scores_to_weights
+from scripts.holdings import models
+from scripts.TD3 import AgentConfig, build_agent, check_finite, scores_to_weights
 
 
 def transform(obs, data):
@@ -42,10 +43,13 @@ def revision():
 
 
 MODULES = ("critics", "actor_target", "critic_targets", "actor_optimizer", "critic_optimizer")
+NETWORKS = ("critics", "actor_target", "critic_targets")
 
 
-def save(path, agent, data, progress, *, full=False):
-    """Pass plain Python metadata, including fitted feature means and effective divisors."""
+def save(path, agent, data, progress, *, full=False, networks=False):
+    """Pass plain Python metadata, including fitted feature means and effective divisors.
+    networks=True (EXP-005) adds the critics and target networks to an inference snapshot
+    for offline critic diagnostics, without optimiser, replay or random state."""
     validate(data, agent.architecture)
     boundary = progress.get("ended_by") == "data_end"
     if "ended_by" not in progress and isinstance(data["split"], dict):
@@ -53,15 +57,20 @@ def save(path, agent, data, progress, *, full=False):
         length = data["split"].get("length")
         boundary = length is not None and progress.get("steps") == length * progress.get("episodes", -1)
     kind = "resume" if boundary else "mid_episode"
-    snapshot = dict(version=1, kind=kind if full else "inference",
+    if full and networks:
+        raise ValueError("a full snapshot already contains every network")
+    snapshot = dict(version=1, kind=kind if full else ("networks" if networks else "inference"),
                     config=asdict(agent.config), architecture=agent.architecture,
                     actor=agent.actor.state_dict(), data=data, progress=progress,
                     updates=agent.update_counts(), git=revision(),
                     versions=dict(python=platform.python_version(), numpy=str(np.__version__),
                                   torch=str(torch.__version__), cuda=torch.version.cuda))
+    if networks:
+        snapshot["states"] = {k: getattr(agent, k).state_dict() for k in NETWORKS}
     if full:
         buf = agent.replay_buffer
-        rows = [(s[0], s[1], a, r, t[0], t[1], d) for s, a, r, t, d in buf.buffer]
+        # Columns: state parts, action, reward, next-state parts, terminal.
+        rows = [(*s, a, r, *t, d) for s, a, r, t, d in buf.buffer]
         name, keys, pos, has, cached = np.random.get_state()
         snapshot.update(
             states={k: getattr(agent, k).state_dict() for k in MODULES},
@@ -99,8 +108,10 @@ def resume(path):
         setattr(agent, key + "_updates", count)
     agent.set_exploration_std(s["exploration_std"])
     agent.replay_buffer.capacity = s["capacity"]
-    for p, x, a, r, q, y, d in zip(*(col.numpy() for col in s["replay"])):
-        agent.store((p, x), a, r, (q, y), bool(d))
+    parts = state_parts(s["architecture"])
+    for row in zip(*(col.numpy() for col in s["replay"])):
+        state, (a, r), nxt, d = row[:parts], row[parts:parts + 2], row[parts + 2:-1], row[-1]
+        agent.store(state, a, r, nxt, bool(d))
     agent.noise_generator.set_state(s["exploration"])
     agent.target_noise_generator.set_state(s["smoothing"])
     random.setstate(s["python"])
@@ -111,33 +122,53 @@ def resume(path):
     return agent, s["data"], s["progress"]
 
 
+def state_kind(architecture):
+    """Checkpoints written before EXP-005 have no `state` entry: original state."""
+    return architecture.get("state", "original")
+
+
+def state_parts(architecture):
+    return 3 if state_kind(architecture) == "holdings" else 2
+
+
 class Policy:
-    """Independent CPU actor. Construction preserves the caller's random stream."""
+    """Independent CPU actor. Construction preserves the caller's random stream.
+    Rebuilds the actor class recorded in the checkpoint (original or holdings-aware)."""
     def __init__(self, path, *, untrained=False):
         s = read(path)
         self.data = s["data"]
         self.beta = s["config"]["inverse_temperature"]
         arch = s["architecture"]
+        self.state = state_kind(arch)
+        actor_cls, _, buffer_cls = models(self.state)
+        # Same seed as build_agent: actor parameters are the first draws in both.
         with torch.random.fork_rng(devices=[]):
             torch.random.default_generator.manual_seed(s["config"]["seed"])
-            self.actor = Actor(F=arch["num_features"], num_stocks=arch["num_assets"],
-                               **arch["model_kwargs"])
+            self.actor = actor_cls(F=arch["num_features"], num_stocks=arch["num_assets"],
+                                   **arch["model_kwargs"])
         if not untrained:
             self.actor.load_state_dict(s["actor"])
         self.actor.eval().requires_grad_(False)
-        self.converter = ReplayBuffer()
+        self.converter = buffer_cls()
         self.converter.device = torch.device("cpu")
 
-    @torch.inference_mode()
-    def __call__(self, pending, obs):
-        if self.data.get("preprocessed_by") == "Env2":
-            raise ValueError("Use env2_adapter.bind_policy for Env2 checkpoints")
-        return self.preprocessed(pending, transform(obs, self.data))
+    @property
+    def holdings_aware(self):
+        return self.state == "holdings"
 
     @torch.inference_mode()
-    def preprocessed(self, pending, obs):
-        """Use only for observations already transformed with the checkpoint statistics."""
-        state = self.converter.state_to_tensor((pending, obs))
+    def __call__(self, pending, obs, held=None):
+        if self.data.get("preprocessed_by") == "Env2":
+            raise ValueError("Use env2_adapter.bind_policy for Env2 checkpoints")
+        return self.preprocessed(pending, transform(obs, self.data), held)
+
+    @torch.inference_mode()
+    def preprocessed(self, pending, obs, held=None):
+        """Use only for observations already transformed with the checkpoint statistics.
+        Holdings-aware actors require the actual pre-decision risky weights."""
+        if self.holdings_aware != (held is not None):
+            raise ValueError("supply actual holdings exactly when the actor is holdings-aware")
+        state = self.converter.state_to_tensor((pending, obs) if held is None else (pending, obs, held))
         scores = self.actor(state).squeeze(0)
         check_finite("actor scores", scores)
         weights = scores_to_weights(scores, self.beta)

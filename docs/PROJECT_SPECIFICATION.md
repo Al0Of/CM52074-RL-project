@@ -26,6 +26,21 @@ commission 0.0002, quoted spread 0.01, zero fixed fees and zero cash interest.
 Apply identical rules to comparators. See [EXP-003](../experiments/EXPERIMENTS.md)
 for the individual pilot schedule. The earlier discussion below remains for group review.
 
+### Provisional individual EXP-005 state variant (18 December 2026)
+
+An optional holdings-aware state (`--state holdings`, `scripts/holdings.py`)
+adds the broker's actual pre-decision risky weights to the window and pending
+target. Cash is derived as one minus their sum and checked against the broker.
+Both actor and critic receive each asset's actual weight and the broadcast
+cash weight. The encoder, attention, pooling, action transformation, learning
+equations and all EXP-003 settings are unchanged, and the original state
+remains the default. This answers the proposed observation above ("actual
+risky-asset and cash weights, and pending action") for the individual branch
+only. It is not a group decision. Chris's shared model and buffer files are
+subclassed, not modified. Original checkpoints load unchanged. EXP-005 runs
+use CPU, because the CUDA exploration stream differs from the CPU stream for
+the same seed.
+
 ## Research objective
 
 Investigate whether continuous-control reinforcement learning can learn useful portfolio allocations after trading costs, whether TD3's mechanisms improve learning stability and sample efficiency relative to DDPG, and how performance changes out of sample. An explicit risk-sensitive objective or constraint is needed to assess risk-aware learning; log returns or generalisation alone do not establish it.

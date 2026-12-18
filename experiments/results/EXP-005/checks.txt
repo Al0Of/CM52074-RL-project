@@ -1,0 +1,4 @@
+.venv/Scripts/python.exe -B -m pytest -p no:cacheprovider -q -m "not slow" -k "not test_critic_learns... and not test_run_episode_bootstraps..." --tb=short --disable-warnings
+........................................................................ [ 52%]
+..................................................................       [100%]
+138 passed, 13 deselected, 277 warnings in 23.05s

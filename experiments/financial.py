@@ -15,6 +15,7 @@ from experiments.env2_adapter import bind_policy, preprocessing, verify_buy_and_
 from experiments.execution import account, install
 from experiments.metrics import observe
 from scripts.Env2 import Enviroment
+from scripts.holdings import STATES, broker_holdings
 from scripts.TD3 import (AgentConfig, UnexpectedBankruptcyError, build_agent,
                          check_finite, initial_pending_action, is_bankrupt)
 
@@ -35,6 +36,10 @@ def arguments(argv=None):
     train.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
     train.add_argument("--batch-size", type=int, default=64)
     train.add_argument("--log-every", type=int, default=1)
+    train.add_argument("--state", choices=STATES, default="original",
+                       help="EXP-005B: add actual pre-decision holdings to actor and critic inputs")
+    train.add_argument("--network-snapshots", action="store_true",
+                       help="EXP-005: keep critics and targets in intermediate snapshots")
     validate.add_argument("--policy", choices=["trained", "untrained", "equal-rebalance",
                                               "random", "buy-hold"], required=True)
     validate.add_argument("--checkpoint", type=Path)
@@ -115,9 +120,11 @@ def run(args):
             config = factory(**settings)
         else:
             config = AgentConfig.td3(args.variant, **settings)
-        agent = build_agent(n, len(data["features"]), config)
+        agent = build_agent(n, len(data["features"]), config, state=args.state)
+        holdings_aware = args.state == "holdings"
     else:
         act = validation_action(args, market, env, data)
+        holdings_aware = getattr(getattr(act, "policy", None), "holdings_aware", False)
 
     run_info = dict(arguments=vars(args), git=revision(), data=data,
                     start=str(env.start), end=str(env.end))
@@ -135,6 +142,11 @@ def run(args):
             episodes += 1
             state = initial_pending_action(n), env.reset()
             install(env, reserve=args.reserve, hold=hold)
+            if holdings_aware:
+                # Actual broker state after reset: all cash, zero pending order.
+                state = (*state, broker_holdings(env))
+                if state[2].any():
+                    raise RuntimeError("expected an all-cash broker after reset")
             total = 0.
             done = False
             while not done and steps < args.steps:
@@ -149,12 +161,17 @@ def run(args):
                     row = account(env, action, state[0], info, hold)
                     if hold:
                         hold_rows.append(row)
-                    nxt = action, obs
+                    # Holdings are read after the step: the pre-decision state for t+1.
+                    nxt = (action, obs, broker_holdings(env)) if holdings_aware else (action, obs)
                     if training:
                         agent.store(state, action, r, nxt, terminal=False)
                         row.update(agent.update() or {}, updates=agent.update_counts())
                 if "clean_weights" in metrics:
-                    row["exploration_l1"] = float(np.abs(action - metrics.pop("clean_weights")).sum())
+                    change = np.abs(action - metrics.pop("clean_weights"))
+                    row["exploration_l1"] = float(change.sum())
+                    # EXP-005: noise large enough to matter at the 2% order threshold.
+                    row.update(exploration_max=float(change.max()),
+                               exploration_threshold_assets=int((change >= .02).sum()))
                 state = nxt
                 steps += 1
                 total += float(r)
@@ -164,7 +181,8 @@ def run(args):
                 log.write(json.dumps(row, allow_nan=False) + "\n")
                 if training and steps % args.save_every == 0 and steps < args.steps:
                     log.flush()
-                    save(args.out / f"actor-{steps}.pt", agent, data, dict(steps=steps))
+                    save(args.out / f"actor-{steps}.pt", agent, data, dict(steps=steps),
+                         networks=args.network_snapshots)
             if not training:
                 break  # Never recycle validation dates to fill a larger budget.
     if hold:
@@ -173,7 +191,7 @@ def run(args):
                     seconds=perf_counter() - start,
                     ended_by="data_end" if done else "budget")
     if training:
-        save(args.out / "actor.pt", agent, data, progress)
+        save(args.out / "actor.pt", agent, data, progress, networks=args.network_snapshots)
         save(args.out / ("training.pt" if done else "mid_episode.pt"), agent, data, progress, full=True)
     (args.out / "completed.json").write_text(json.dumps(progress), encoding="utf8")
     print(args.out, progress, flush=True)
