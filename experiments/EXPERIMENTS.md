@@ -26,6 +26,19 @@ curves](results/EXP-003/README.md), [methods, interrupted attempts and
 corrections](results/EXP-003/METHODS.md) and [all validation
 results](results/EXP-003/validation.csv).
 
+*Record.* Hypothesis (learning improves validation wealth over the
+initialisation and equal rebalancing after costs): not supported for any
+variant. Literature: DDPG [L16], TD3 [F18], portfolio RL with transaction
+costs [J17]. Deviations: two preliminary DDPG runs stopped on accounting
+checks, were corrected and excluded, and all runs restarted with the same
+settings ([METHODS](results/EXP-003/METHODS.md)); training ran on CUDA.
+Limitations: one seed, one validation history, retrospective ten-stock
+universe, unverified quote units. Reproduction: [FINANCIAL.md](FINANCIAL.md#reproduce-exp-003);
+the CUDA build used is no longer installed, so exact reruns need it. Source
+revision: commit `5b80c3f` (files as in `EXP-003-independent-review.zip`,
+SHA-256 `d9727e36…1371`; base `f02b742`). Implication: separate cost
+amplification from learning failure (EXP-004).
+
 ## EXP-004 — Provisional cost sensitivity and critic diagnostics
 
 **Completed 18 December 2026** on the frozen EXP-003 seed-0 runs. Offline
@@ -38,6 +51,23 @@ different execution costs, demonstrating that the state omits actual
 holdings. All 20,000 replay transitions were aligned. See the
 [report](results/EXP-004/README.md); archive `EXP-004-diagnostics.zip`
 (SHA-256 `4904f5b1…09fd`) matches the repository files.
+
+*Record.* Questions: how much of the EXP-003 collapse the spread explains,
+whether the critics discriminate economically different actions, and
+whether the state hides relevant broker information. Findings: costs amplify
+losses (demonstrated); excessive turnover persists at zero spread
+(demonstrated); weak critic action discrimination (strong evidence, one
+seed); state ambiguity (demonstrated); replay alignment (verified); delay
+contributes (plausible); reward clipping as cause (weak evidence); TD3 over
+DDPG (not established). Literature: [J17] for previous-weight inputs, [F18]
+for critic error exploited by the actor, [D21] for execution delays and
+augmented states. Deviations: offline replay of frozen EXP-003 seed-0 runs
+only; final critics only, since EXP-003 kept no intermediate critics.
+References are realised or bootstrapped estimates, never true expected
+Q-values. Limitations: one seed, 16 dates, five constructed candidates.
+Reproduction: [report](results/EXP-004/README.md#reproduction). Source
+revision: commit `21afb31`. Implication: test holdings information and critic
+capacity under matched seeds (EXP-005).
 
 ## EXP-005 — Holdings-aware portfolio learning (pre-registered protocol)
 
@@ -144,6 +174,101 @@ DDPG only; H5 supported. Per the decision rule, investigate action
 conditioning and the learning signal (delayed credit, action coverage,
 saturation) before larger runs. CPU reruns replaced the EXP-003 CUDA seed-0
 runs (different noise stream). See the [EXP-005 report](results/EXP-005/README.md).
+
+*Record and review qualifications (accepted 18 December 2026).*
+- **Capacity (H5).** EXP-005A establishes that the existing critic can
+  represent execution-cost differences under controlled supervised
+  conditions. It does not entirely rule out architectural limits in learning
+  long-horizon expected returns.
+- **Protocol deviation, CPU instead of CUDA.** All twelve runs used one CPU
+  thread. The planned reuse of the EXP-003 seed-0 baselines was dropped: the
+  CUDA and CPU exploration streams differ for the same seed (actions diverge
+  from step 1), and those runs lacked intermediate critics. EXP-003 CUDA
+  results are a cross-device reference only, not seed-equivalent baselines.
+- **Reproduction scope.** The first 600 interactions of seed 0 of each
+  configuration reproduced bit for bit in an isolated rerun. Complete
+  5,000-interaction runs and seeds 1–2 were not rerun.
+- **Seed variability.** Within one configuration, final log wealth spread
+  across seeds (DDPG original −2.30 to −3.43) was as large as the paired
+  holdings effects (mean +0.28 DDPG, −0.35 TD3-projection). Three seeds give
+  preliminary repeatability evidence only.
+- **No consistent holdings improvement** in critic agreement, preference for
+  costly reallocations, turnover or net wealth across seeds and algorithms.
+- **Turnover: saturation, not cost-awareness.** The lowest-turnover runs
+  (B-1, B-2, A-2) held at least 99% in one asset in 85–95% of their last 500
+  training steps, and exploration moved allocations by only 0.001–0.004 L1.
+  Turnover fell because the policy collapsed onto a near-fixed portfolio
+  that noise could not push past the 2% order threshold, not because the
+  critic learned to price execution costs.
+- **Cause.** Weak learning signal under delay is the most consistent
+  explanation; the sole cause of the learning failure is not established.
+- **Holdings option.** `--state holdings` stays an optional configuration.
+  The reference configuration remains `--state original`.
+
+Literature: [J17] motivates previous-weight inputs; [D21] studies delayed
+execution and augmented states; [L16] and [F18] for the actor's reliance on
+critic action gradients and its exploitation of critic error. Reproduction:
+[report](results/EXP-005/README.md#reproduction). Source revision: commit
+`71b2c5e` (files as in `EXP-005-independent-review.zip`, SHA-256
+`a7859e63…23b7`). Private runs, checkpoints and logs remain in
+`../CM52074-EXP005` (402 hashes in that archive).
+
+## Continuation — starting point for 19 December 2026
+
+**State.** Branch `ablaye/rl-investigation`, local commits only (not pushed).
+EXP-003, EXP-004 and EXP-005 are committed separately; this section is in the
+documentation commit that follows them. Private artifacts: `../CM52074-EXP003`
+(snapshot `ohlcv.csv`, EXP-003 runs, the EXP-003 and EXP-004 archives) and
+`../CM52074-EXP005` (EXP-005 runs with network snapshots, capacity datasets,
+the EXP-005 archive; `MANIFEST.sha256` hashes all 411 files). The test split
+has never been constructed. Closure checks: focused suite 138 passed, 13
+deselected (same selection as earlier records); EXP-003 DDPG and
+TD3-projection checkpoints re-validated with the current code reproduced
+their stored validation logs exactly; EXP-003 and EXP-004 results matched
+their archives byte for byte.
+
+**Reference configuration (preserve unchanged).** EXP-003 protocol: snapshot
+SHA-256 `5a38da51…8c162`, chronological 60/20/20 split, Env2 training-only
+preprocessing, 1% quoted spread, 2 bp commission, 2% threshold, one-step
+delay, reward scale 0.01570 clipped to ±2, γ 0.99, τ 0.005, Adam 1e-4/1e-3,
+batch 64, replay 10,000, score noise 0.1, TD3 delay 2 with projection
+smoothing 0.025/0.0625, `--state original`, CPU, one thread, seeds 0–2,
+5,000 interactions. EXP-005 runs A (DDPG) and C (TD3-projection) are the
+CPU reference baselines for future paired comparisons. Change one factor at
+a time against them.
+
+**Research priorities, in order.** None of the approaches below has been
+implemented. Each should start offline on the existing EXP-005 snapshots and
+replay where possible, before any new training.
+1. *Delayed credit assignment.* A candidate's own fill is first rewarded at
+   t+1. Measure the action-dependent signal in one-step TD targets versus
+   two-step targets (r_t + γ r_t+1 + γ² Q′), and delay-aware targets that
+   attribute the t+1 execution cost to the submitting action, on frozen
+   snapshots [D21].
+2. *Action variation in replay.* Measure how often replay holds materially
+   different actions (≥ 2% per-asset change) near the same state, using
+   window and holdings distance.
+3. *Critic action-gradient quality.* Compare ∇ₐQ along feasible simplex
+   directions on RL critics with finite-difference realised and held-fixed
+   contrasts (the EXP-005A direction method on real snapshots).
+4. *Softmax saturation and ineffective exploration.* Quantify how often
+   policies reach ≥ 99% concentration, the actor gradient there and the share
+   of exploration noise that crosses the 2% threshold (EXP-001 warned of
+   saturation).
+5. *Controlled improvements to the critic's learning signal.* Candidates,
+   one at a time: two-step targets, delay-aware cost attribution, exploration
+   calibrated to cross the threshold, reward-clipping ablation.
+6. *TD3 mechanism ablations* (EXP-006): twin critics, policy delay and
+   target smoothing separately.
+7. *Explicit risk-aware optimisation* (EXP-008).
+8. *Final robustness and generalisation evaluation* (EXP-009), using the
+   test split once, only after the protocol is frozen.
+
+**Supporting literature.**
+[L16] Lillicrap et al. (2016), [Continuous control with deep reinforcement learning](https://arxiv.org/abs/1509.02971).
+[F18] Fujimoto, van Hoof and Meger (2018), [Addressing Function Approximation Error in Actor-Critic Methods](https://proceedings.mlr.press/v80/fujimoto18a.html).
+[J17] Jiang, Xu and Liang (2017), [A Deep Reinforcement Learning Framework for the Financial Portfolio Management Problem](https://arxiv.org/abs/1706.10059).
+[D21] Derman, Dalal and Mannor (2021), [Acting in Delayed Environments with Non-Stationary Markov Policies](https://arxiv.org/abs/2101.11992).
 
 ## Planned experiments
 

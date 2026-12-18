@@ -41,6 +41,15 @@ subclassed, not modified. Original checkpoints load unchanged. EXP-005 runs
 use CPU, because the CUDA exploration stream differs from the CPU stream for
 the same seed.
 
+**Outcome (accepted 18 December 2026).** Holdings gave no consistent
+improvement in critic discrimination, turnover or net validation wealth over
+three seeds ([EXP-005](../experiments/results/EXP-005/README.md)). The variant
+stays optional; the reference configuration keeps the original state. The
+EXP-003 CUDA seed-0 runs are a cross-device reference, not seed-equivalent
+baselines; EXP-005 runs A and C are the CPU references. Next priorities and
+the preserved reference configuration are in the
+[continuation section](../experiments/EXPERIMENTS.md#continuation--starting-point-for-19-december-2026).
+
 ## Research objective
 
 Investigate whether continuous-control reinforcement learning can learn useful portfolio allocations after trading costs, whether TD3's mechanisms improve learning stability and sample efficiency relative to DDPG, and how performance changes out of sample. An explicit risk-sensitive objective or constraint is needed to assess risk-aware learning; log returns or generalisation alone do not establish it.

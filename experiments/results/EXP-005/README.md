@@ -13,11 +13,15 @@ corrected DDPG and TD3-projection, at 1,000, 3,000 and 5,000 interactions.
 Every one of the 60 trained checkpoints lost 60–98% of validation wealth
 while the untrained actor gained 9.1–9.6%.
 
-The evidence points away from missing portfolio information and away from
-architectural capacity. It points toward the learning signal: what TD
+Missing portfolio information was therefore not the binding constraint in
+these runs. The supervised result shows that the critic architecture can
+represent execution-cost differences under controlled conditions. It does
+not entirely rule out architectural limits in learning long-horizon expected
+returns. The evidence is most consistent with a weak learning signal: what TD
 learning from noisy, clipped rewards with a one-step delay extracts about
-the consequences of an action within 5,000 interactions. Three seeds give
-preliminary repeatability evidence, not statistical proof.
+the consequences of an action within 5,000 interactions. This is a working
+explanation, not an established sole cause. Three seeds give preliminary
+repeatability evidence, not statistical proof.
 
 ![Validation learning curves](learning.png)
 
@@ -50,8 +54,11 @@ gave higher wealth in 7 of 15 for DDPG and 5 of 15 for TD3.
 
 **Protocol equality.** All twelve `run.json` files agree on data,
 preprocessing, reward, architecture settings and every non-algorithm
-hyperparameter ([protocol.csv](protocol.csv)). The first 600 steps of seed 0
-of every configuration reproduced bit for bit in an isolated rerun.
+hyperparameter ([protocol.csv](protocol.csv)). The first 600 interactions of
+seed 0 of every configuration reproduced bit for bit in an isolated rerun.
+Complete 5,000-interaction runs and seeds 1–2 were not rerun, so full-run
+reproducibility is expected from the deterministic CPU setup but not
+demonstrated.
 
 **Why the EXP-003 seed-0 runs were not reused.** They match on data,
 preprocessing, reward and configuration except `device`. The CUDA
@@ -206,14 +213,18 @@ range. Holdings did not reduce it.
 
 ## Interpretation
 
-1. **Not capacity.** The same per-stock-plus-mean-pooling critic reproduced
-   execution-cost contrasts at the right scale under supervision. Pooling
-   and action conditioning can represent the relevant differences.
+1. **Not a capacity limit for execution-cost contrasts.** The same
+   per-stock-plus-mean-pooling critic reproduced execution-cost contrasts at
+   the right scale under supervision, so pooling and action conditioning
+   can represent those differences. Whether the architecture can learn
+   long-horizon expected returns, with market noise and bootstrapping, was
+   not tested and remains open.
 2. **Holdings remove aliasing that matters little for action ranking.**
    Actual holdings mostly determine the cost of the already-pending order,
    which is identical across candidates. EXP-005A predicted this before
    EXP-005C was inspected, and the RL results matched it.
-3. **The learning signal is the bottleneck.** Within-state Q1 ranges stayed
+3. **The learning signal is the most consistent explanation, not a proven
+   sole cause.** Within-state Q1 ranges stayed
    one to three orders of magnitude below realised and bootstrapped
    contrasts, and rankings sat near chance even against the direct cost.
    Candidate-dependent reward first appears one step after the decision,
@@ -231,9 +242,12 @@ range. Holdings did not reduce it.
 
 Per the pre-registered rule: critic discrimination did not improve, so the
 next step is the critic's action conditioning and learning signal, not
-larger training runs. EXP-005A already rules out a pure representational
-limit of pooling. The next experiment should therefore target how action
-information reaches the critic during TD learning.
+larger training runs. EXP-005A shows that pooling can represent
+execution-cost contrasts under supervision, which makes a pure
+representational limit for those contrasts unlikely; it does not exclude
+architectural limits for long-horizon returns. The next experiment should
+target how action information reaches the critic during TD learning, while
+keeping the architecture question open.
 
 1. **Credit assignment under delay.** On frozen snapshots, compare TD targets
    with n-step or delay-aware targets (the candidate's own fill enters at
@@ -258,7 +272,9 @@ outcomes share dates and are noisy. Y_h uses the same target networks it
 evaluates. The holdings variant changes inputs only; a different
 architecture or initialisation for the new columns could behave
 differently. Validation was evaluated at every checkpoint but no checkpoint
-was selected. The test split remains untouched.
+was selected. Only the first 600 interactions of seed 0 were re-executed to
+confirm determinism. The CPU runs are not seed-equivalent to the EXP-003 CUDA
+runs. The test split remains untouched.
 
 ## Files
 
@@ -281,7 +297,7 @@ pinned CPU environment plus matplotlib 3.11.2.
 $env:OMP_NUM_THREADS = "1"; $env:MKL_NUM_THREADS = "1"
 $p = ".venv/Scripts/python.exe"
 & $p -B -m pytest -p no:cacheprovider -q -m "not slow" -k "not test_critic_learns_the_correct_value_for_truncated_and_terminal_transitions and not test_run_episode_bootstraps_through_truncation_in_value_learning"   # 138 passed, as in EXP-003 checks
-& $p -B -m experiments.capacity generate; & $p -B -m experiments.capacity evaluate   # EXP-005A
+& $p -B -m experiments.capacity generate; & $p -B -m experiments.capacity directions; & $p -B -m experiments.capacity evaluate   # EXP-005A
 $env:EXP005_WORKERS = "8"
 & $p -B -m experiments.exp005 train       # 12 runs, ~8 min each under contention
 & $p -B -m experiments.exp005 validate    # 69 frozen validations

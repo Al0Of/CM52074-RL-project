@@ -98,6 +98,13 @@ in the private manifest. Name the archive prices.zip. Run in a CUDA-enabled
 Python environment with tradingenv 0.1.3, the test dependencies and matplotlib.
 The pilot used one CPU thread. Use a fresh run directory.
 
+The CUDA PyTorch build used for EXP-003 is no longer installed in the local
+environment (PyTorch 2.10.0+cpu). For the same seed the CUDA and CPU
+exploration streams differ from the first action, so CPU reruns of these
+commands do not reproduce EXP-003. New comparisons use `--device cpu` with one
+thread; see the [EXP-005 reproduction](results/EXP-005/README.md#reproduction).
+The reference configuration is `--state original` (the default).
+
 ```powershell
 $d = "../CM52074-EXP003"
 $r = "$d/reproduction"

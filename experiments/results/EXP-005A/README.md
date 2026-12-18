@@ -128,7 +128,9 @@ short (1–6 decisions from cash). Every candidate was sampled uniformly,
 unlike an actor's on-policy distribution. Alias pairs were constructed, so
 their frequency in real trajectories is unknown. Supervised regression on
 a known target shows what the architecture *can* represent, not what TD
-learning will find.
+learning will find. It establishes capacity for execution-cost differences
+under controlled conditions; it does not entirely rule out architectural
+limits in learning long-horizon expected returns.
 
 ## Files and reproduction
 
