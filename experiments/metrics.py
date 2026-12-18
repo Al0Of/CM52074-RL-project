@@ -7,6 +7,17 @@ def norm(module):
                if p.grad is not None) ** 0.5
 
 
+def score_gaps(scores, inverse_temperature):
+    """Effective logit gaps along the asset axis, one result per state."""
+    ranked = (scores * inverse_temperature).sort(dim=-1, descending=True).values
+
+    def gap(index):
+        values = ranked[..., 0] - ranked[..., index]
+        return values.item() if values.numel() == 1 else values.tolist()
+
+    return dict(score_gap=gap(-1), top_two_gap=gap(1) if ranked.shape[-1] > 1 else None)
+
+
 @contextmanager
 def observe(agent, enabled):
     row = {}
@@ -34,7 +45,7 @@ def observe(agent, enabled):
             handle.remove()
     scores = outputs["scores"]
     weights = agent.policy(scores)
-    row.update(score_gap=(scores.max() - scores.min()).item(),
+    row.update(score_gaps(scores, agent.config.inverse_temperature),
                saturated=bool(weights.max() >= 0.99))
     if "target" in outputs:
         delta = outputs["smoothed"] - agent.policy(outputs["target"])

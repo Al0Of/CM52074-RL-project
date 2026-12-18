@@ -84,3 +84,46 @@ of model states, gradients, optimiser tensors and replay arrays plus two
 8-byte scalars per transition. It excludes Python overhead, temporary
 activations and allocator caches. Repeat on idle target hardware before
 making compute-budget decisions.
+
+## Local GPU validation after merging f296f36
+
+The review ZIP's `review/colab_check.py` ran twice on an RTX 3050 Ti Laptop
+GPU with PyTorch 2.10.0+cu128 and NumPy 2.5.5. The synthetic check used
+10 assets, 5 features, window 7, two attention layers and batch size 64.
+Each run timed 64 interactions after 80 warm-up steps and checked 16
+held-out allocations after loading the checkpoint into an independent CPU actor.
+
+| Variant | Steps/s, first run | Steps/s, second run | Critic / actor / target updates |
+|---|---:|---:|---:|
+| Corrected DDPG | 29.81 | 27.78 | 81 / 81 / 81 |
+| Twin DDPG | 20.70 | 20.96 | 81 / 81 / 81 |
+| TD3 logit | 24.64 | 24.75 | 81 / 40 / 40 |
+| TD3 projection | 23.48 | 24.46 | 81 / 40 / 40 |
+
+Maximum absolute CPU/GPU allocation difference was 2.24e-8 or less.
+Repeated CPU actions matched exactly. These are short local measurements.
+GPU training resumption and Colab hardware were outside this check.
+
+## Env2 integration pending group agreement
+
+Use `experiments.env2_adapter.preprocessing(market)` on the built shared
+environment. Include its fields with dataset hash and split metadata when
+saving. The actual asset-major feature order in the offline check was
+Close, High, Low, Open, Volume. Bind a loaded policy via
+`bind_policy(policy, market)` to check order and statistics before inference.
+Pass Env2 observations directly. Env2 has already applied the training
+statistics, and TradingEnvXY clips the window. The existing raw-input policy
+call rejects marked Env2 snapshots. A mismatch fails rather than refitting.
+
+Both gaps use the effective logits (inverse temperature times the actor
+scores) before exploration. Within each state, `score_gap` is the range and
+`top_two_gap` is the largest minus the second largest, or null for one asset.
+Single-state calls log scalars. Batches keep separate values per state.
+After each
+successful step, `broker_row(env, submitted, info)` records the current target,
+post-execution weights, end-of-step holdings and units, cash weight, broker
+wealth and reported trade charges. Avoid subtracting costs again from wealth.
+`verify_buy_and_hold(rows)` checks one delayed entry and unchanged units with
+no further trades or costs. Audit the entire episode. Repeating equal targets
+can trigger rebalancing after drift. A guaranteed no-trade instruction still
+requires agreement on the shared execution interface.

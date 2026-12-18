@@ -1,4 +1,4 @@
-"""Versioned snapshots for scripts.TD3.build_agent at episode boundaries."""
+"""Agent snapshots. Exact continuation requires a reproducible episode boundary."""
 import platform
 import random
 import subprocess
@@ -47,7 +47,13 @@ MODULES = ("critics", "actor_target", "critic_targets", "actor_optimizer", "crit
 def save(path, agent, data, progress, *, full=False):
     """Pass plain Python metadata, including fitted feature means and effective divisors."""
     validate(data, agent.architecture)
-    snapshot = dict(version=1, kind="resume" if full else "inference",
+    boundary = progress.get("ended_by") == "data_end"
+    if "ended_by" not in progress and isinstance(data["split"], dict):
+        # The seeded synthetic runner reports completed fixed-length episodes.
+        length = data["split"].get("length")
+        boundary = length is not None and progress.get("steps") == length * progress.get("episodes", -1)
+    kind = "resume" if boundary else "mid_episode"
+    snapshot = dict(version=1, kind=kind if full else "inference",
                     config=asdict(agent.config), architecture=agent.architecture,
                     actor=agent.actor.state_dict(), data=data, progress=progress,
                     updates=agent.update_counts(), git=revision(),
@@ -80,6 +86,9 @@ def read(path):
 def resume(path):
     """Explicitly replaces process RNG state. Resume on the original device."""
     s = read(path)
+    if s["kind"] == "mid_episode" or (s["kind"] == "resume" and
+                                      s["progress"].get("ended_by") == "budget"):
+        raise ValueError("mid-episode snapshot has no broker state for exact resumption")
     if s["kind"] != "resume":
         raise ValueError("training requires a full checkpoint")
     agent = build_agent(**s["architecture"], config=AgentConfig(**s["config"]))
@@ -121,7 +130,14 @@ class Policy:
 
     @torch.inference_mode()
     def __call__(self, pending, obs):
-        state = self.converter.state_to_tensor((pending, transform(obs, self.data)))
+        if self.data.get("preprocessed_by") == "Env2":
+            raise ValueError("Use env2_adapter.bind_policy for Env2 checkpoints")
+        return self.preprocessed(pending, transform(obs, self.data))
+
+    @torch.inference_mode()
+    def preprocessed(self, pending, obs):
+        """Use only for observations already transformed with the checkpoint statistics."""
+        state = self.converter.state_to_tensor((pending, obs))
         scores = self.actor(state).squeeze(0)
         check_finite("actor scores", scores)
         weights = scores_to_weights(scores, self.beta)
