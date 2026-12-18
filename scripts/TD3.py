@@ -365,7 +365,9 @@ def build_agent(num_assets: int, num_features: int, config: AgentConfig = AgentC
     seed_everything(config.seed)
     actor = Actor(F=num_features, num_stocks=num_assets, **kwargs)
     critics = [Critic(F=num_features, num_stocks=num_assets, **kwargs) for _ in range(config.num_critics)]
-    return Agent(actor, critics, config, num_assets=num_assets)
+    agent = Agent(actor, critics, config, num_assets=num_assets)
+    agent.architecture = dict(num_assets=num_assets, num_features=num_features, model_kwargs=kwargs)
+    return agent
 
 
 # -- environment interaction ---------------------------------------------------
