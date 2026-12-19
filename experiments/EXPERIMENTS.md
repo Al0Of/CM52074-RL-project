@@ -687,3 +687,120 @@ all 12 AUC values were recomputed from final.csv and validation.csv. They
 matched decisions.csv. The adoption decision is unchanged. origin/main was
 still f296f36 at fetch time, and its scripts/Env2.py matches this checkout.
 The handover note and review ZIPs stay out of Git.
+
+## EXP-008B | Phase 10A protocol fixed before training (base e2607e2)
+
+Follow-up to EXP-008, not a revision. EXP-008's hypotheses, criteria and closing decision
+stand. Question: can weaker turnover regularisation, or joint turnover and concentration
+regularisation, keep the economic benefit while preserving diversified, responsive
+learning? [Literature and hypotheses H1 to H6](results/EXP-008B/LITERATURE.md),
+[pre-training gradient diagnostics](results/EXP-008B/gradients_pre.csv).
+
+Objective (actor only): mean[-Q1(s,pi(s)) + lambda_T P_T + lambda_C P_C]. P_T is the
+EXP-008 term with its validity mask. P_C = (sum pi(s)^2 - 1/N)/(1 - 1/N), N = 10, is
+applied to every clean submitted allocation, including reset-state decisions. Both
+coefficients default to zero. With lambda_C = 0 the code path and the logged metrics equal
+EXP-008: this was checked bit for bit on the first 600 interactions of A and B (seed 0)
+and by unit tests. Critic targets, rewards, scaling, broker and evaluation are unchanged.
+
+TD3-logit throughout, with K = .005/.01570270184966107 = .31841654: A (0, 0), B (K, 0),
+C (.01K, 0), D (.1K, 0), E (0, K), F (K, K) as (lambda_T, lambda_C). A and B reuse EXP-008
+C and D after verification. C to F are 12 new runs: seeds 0/1/2, 5000 interactions,
+EXP-008 financial protocol unchanged in every other respect (holdings-aware state,
+snapshot, splits, single-thread CPU, 1% quoted spread, 2 bp commission, one-step queue,
+2% threshold, self-financing, exploration, architecture, hyperparameters). Frozen
+validation at 0 and every 1000 steps. Final endpoint at 5000, no checkpoint selection, no
+coefficient search, no test split. A, B, E, F form the 2x2. C and D give turnover
+sensitivity.
+
+**Gates versus A, unchanged from EXP-008, applied to each of B to F.** Strict log-wealth
+gain in >=2 seeds and a positive mean gain. Strict executed-turnover fall in >=2 seeds and
+a >=25% drop in the ratio of arm means. Zero constraint violations. Saturation (clean max
+weight >=.99) increase <=5 pp on average and <=15 pp for any seed, in training and in
+final validation. No seed with >=80% of invested closes, or >=60 consecutive closes, at
+<=1.25 effective risky assets, and no 60-close streak at >=95% cash. Promising requires
+all of them. These gates will not be relaxed.
+
+**Reported alongside, not gates.**
+* Financial: matched untrained actor, equal rebalance, equal buy-hold and all ten fixed
+  single-asset buy-and-hold references (no asset singled out after the fact). Sharpe,
+  drawdown, submitted and executed turnover, execution loss, HHI, effective assets, mean
+  and peak maximum weight, streaks, saturation, exploration L1, AUC, mean half-L1 distance
+  from equal weight, Q1 ranking agreement on the four EXP-008 histories, and separate Q,
+  P_T and P_C actor loss terms and snapshot gradients (1000/3000/5000, fixed batches).
+* Static-copy screen per seed: "near-equal static" if mean distance from equal weight
+  <.05 and >=95% of successive submissions move <.01; "single-asset static" if the same
+  asset dominates a >=60-close streak at <=1.25 effective assets.
+* Valuable adaptive learning (per configuration) requires all of the following: beating
+  the matched untrained actor and equal rebalance in >=2 seeds, no static-copy flag in >=2
+  seeds, and success on the generated task. Financial improvement and adaptive learning
+  are reported separately.
+
+**Generated task** (experiments/synth008b.py, synthetic only). Four assets and cash with
+hidden calm and opportunity regimes (calm to opportunity 1/30, back 1/25 per close).
+Opportunity drift is +.4% a day, calm drift .02%, volatility 1.2%. Feature 0 is a noisy
+indicator (SD .3). The no-signal control draws it from an independent regime path. Same
+queue, spread, commission, 2% threshold and reward scale as the financial broker. The task
+parameters were fixed after checking only fixed policies (equal, hold, single assets and a
+known feasible rule: concentrate when the last three indicators exceed .5, else hold) and
+before any agent training. On ten evaluation paths of 500 closes (seeds 10000 to 10009)
+the rule earned .754 log wealth against .295 for buy-hold, and .100 in the control.
+Budget: configurations A to F, seeds 0/1/2, both tasks, 5000 interactions over five
+generated 1000-close episodes (path seeds 1000*seed + episode), final actor only, 36 runs,
+no reruns or tuning. Metrics: log wealth, capture = (policy - buy-hold)/(rule - buy-hold),
+executed weight on the opportunity asset from the second close of an opportunity,
+turnover in the first five closes after a regime change (useful) and in calm closes >=5
+after a change (unnecessary), effective assets, saturation and concentration. Responds
+successfully: mean opportunity weight >=.5 and capture >0 in >=2 seeds. Useful trading
+suppressed versus A: lower opportunity weight and lower capture in >=2 seeds. Synthetic
+results do not tune or select historical configurations.
+
+If a configuration is promising, recommend only a separate confirmation on new seeds. The
+validation period has been reused repeatedly, so there is no claim of generalisation. If
+none qualifies, keep the negative findings, keep both coefficients at zero and proceed to
+SAC and PPO. EXP-008B stays uncommitted for independent review.
+
+### EXP-008B findings (pending independent review)
+
+[Report](results/EXP-008B/README.md), [decisions](results/EXP-008B/decisions.csv),
+[generated task](results/EXP-008B/synthetic_decisions.csv). E (0, K) and F (K, K) passed
+every original EXP-008 gate against A by keeping the actor at its near-equal
+initialisation: 9.94 and 9.96 effective assets, log wealth .084 and .088 against .088
+for equal rebalancing and .089 for the matched untrained actor. Neither beat its untrained
+actor in more than one seed. F was flagged near-equal static in 3/3 seeds. E passed the
+predefined screen because its submissions jitter below the 2% execution threshold, but
+it holds the same allocation. D (.1K) matched B's concentration (three same-asset seeds).
+C (.01K) kept 211 units of turnover and failed saturation and one concentration seed. On
+the generated task unregularised A did not learn to respond. B, D, E and F copied
+buy-and-hold and C over-traded, so no configuration responded successfully and none
+showed valuable adaptive learning. Keep both coefficients at zero. E and F are eligible
+only for a separate confirmation on new seeds, which would test a return to 1/N. Proceed
+to SAC and PPO.
+
+### EXP-008B closure (19 December 2026)
+
+Accepted for the record after verification. EXP-008B-independent-review.zip matched
+SHA-256 ee750ffb5d3bb220c9eed68f1e53bf28c53a58fa55a225b249bb606e7e4dc148. The ZIP was
+intact, all 44 internal checksums matched, and the 40 overlay files and tracked patch were
+identical to the working tree. All 510 private hashes matched ../CM52074-EXP008B. The
+B to F gates and the 18 AUC values were recomputed from final.csv and validation.csv and
+matched decisions.csv. The 165-test regression selection passed again (122 s). origin/main
+was still f296f36, and the teammate files are identical to it.
+
+* **Decision: confirmation of E and F is deferred.** Both qualified under the unchanged
+  EXP-008 gates, but their behaviour largely reproduces an existing non-learning benchmark
+  (equal weights and the matched untrained actor). A confirmation would test that
+  reproduction, not adaptive learning. Both coefficients stay at zero by default.
+* **Static-copy screen limitation.** The predefined near-equal flag (>=95% of successive
+  submissions moving <.01) missed E. E's targets jitter within .0065 to .0083 of 1/N
+  and the 2% execution threshold absorbs most of the movement. The flag and the gates
+  are kept as predefined. Future screens should also use distance from the benchmark
+  and executed (not only submitted) changes.
+* **Interrupted runs and memory.** Running 11 single-thread workers on this 16 GB machine
+  exhausted memory and Claude Code stopped the batch. Partial folders were moved unread
+  to ../CM52074-EXP008B-interrupted. Their reruns with 5 workers reproduced every logged
+  step and snapshot byte for byte. From now on, at most five concurrent workers.
+* **Reproducibility scope.** Results are bit-reproducible on this machine with the pinned
+  CPU build (torch 2.10.0+cpu, one thread) for the checked prefixes and the reruns. They
+  were not re-checked on another machine or build. Historical source-hash checks hold on
+  their recorded base revisions, not on later checkouts.

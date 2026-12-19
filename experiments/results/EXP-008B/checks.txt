@@ -1,0 +1,17 @@
+EXP-008B | 19 December 2026 | local base e2607e2 (EXP-008 committed after archive verification)
+Remote: git fetch origin. origin/main unchanged at f296f36; scripts/Env2.py identical to the checkout. No push.
+EXP-008 archive: SHA-256 054c7817...1f57 matched; ZIP intact; 34/34 entries; 29 overlay files, tracked patch and 144 private hashes identical.
+EXP-008 gates and 12 AUC values recomputed independently from final.csv and validation.csv; matched decisions.csv.
+Unit tests (new): tests/test_exp008b.py 20 passed with tests/test_exp008.py (32 total) before training.
+Pre-training gradient diagnostics: diag008b, 36 snapshot-batch rows, 216 configuration rows (EXP-008 snapshots only).
+Generated task fixed from fixed-policy calibration only (two benchmark implementation fixes, indicator noise .5 -> .3) before any agent training.
+Protocol section SHA-256 765f2f4cebbc8831f67d29007ecb1b440c85124f2883110f7e69d86d5a72a437 recorded 17:43:29Z before training; still matches (exp008b.protocol_hash, findings excluded).
+exp008b preflight: EXP-008 verify (six CPU controls, 30 validation links, pins, scale, alignment), frozen shared files vs e2607e2, initial actor/critics/generators of C-F equal to A per seed.
+Zero-coefficient compatibility: 600-interaction re-execution of A and B seed 0 bit-identical to logged rewards, targets, losses, penalties, values and update counts; no new log keys.
+Interruption: first batch stopped by Claude Code under low system memory (11 workers). C, D and 10 generated runs had completed. Partial E/F trainings and 5 generated folders moved unread to ../CM52074-EXP008B-interrupted. Reruns with 3 + 2 workers reproduced every interrupted logged step (about 3,600 per run) and the 1000/2000/3000 snapshots byte for byte; untrained generated actors identical.
+Post-protocol code changes with no effect on outcomes: worker-count arguments (exp008b, probe008b), protocol_hash boundary, benchmark effective-asset formula in the trade-off figure.
+Post-run: 12 trainings, 60 frozen validations, 10 single-asset buy-and-hold references (entry and no-trade verified), 36 generated runs.
+report008b audit: 18 training histories (update counts, RNG streams, first 64 replay transitions, checkpoint configs, penalty bounds and sums), 108 validations, zero violations; A and B equal EXP-008 C and D validation records; all 18 AUC sums checked.
+probe008b: 360 candidate rows (A and B matched 120 EXP-008 records), 108 gradient rows.
+pytest -q -p no:cacheprovider tests/test_exp008b.py tests/test_exp008.py tests/test_exp007.py tests/test_td3_agent.py tests/test_td3_mechanisms.py tests/test_holdings.py tests/test_financial.py tests/test_execution.py tests/test_tradingenv_semantics.py --tb=short
+165 passed in 157.85s (0:02:37)

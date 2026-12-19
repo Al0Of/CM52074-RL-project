@@ -132,14 +132,18 @@ class AgentConfig:
     seed: int = 0
     device: str = "cpu"
     turnover_lambda: float = 0.0  # actor only, in scaled reward units
+    concentration_lambda: float = 0.0  # actor only, in scaled reward units (EXP-008B)
 
     def __post_init__(self):
         for name in ("gamma", "tau", "actor_lr", "critic_lr", "inverse_temperature", "exploration_std",
-                     "target_noise_std", "target_noise_clip", "turnover_lambda"):
+                     "target_noise_std", "target_noise_clip", "turnover_lambda",
+                     "concentration_lambda"):
             if not math.isfinite(getattr(self, name)):
                 raise ValueError(f"{name} must be finite, got {getattr(self, name)}")
         if self.turnover_lambda < 0:
             raise ValueError("turnover_lambda must be nonnegative")
+        if self.concentration_lambda < 0:
+            raise ValueError("concentration_lambda must be nonnegative")
         if self.actor_lr <= 0 or self.critic_lr <= 0:
             raise ValueError("actor_lr and critic_lr must be > 0")
         if self.num_critics not in (1, 2):
@@ -205,6 +209,15 @@ def target_turnover(weights: torch.Tensor, pending: torch.Tensor) -> torch.Tenso
     valid = (previous >= 0).all(-1) & ((previous.sum(-1) - 1).abs() <= 1e-5)
     distance = 0.5 * (weights - previous).abs().sum(-1)
     return distance.masked_fill(~valid, 0.)
+
+
+def portfolio_concentration(weights: torch.Tensor) -> torch.Tensor:
+    """Normalised risky HHI per row: 0 at equal weights, 1 in a single asset.
+    For weights on the simplex, sum(w^2) - 1/N equals sum((w - 1/N)^2)."""
+    n = weights.shape[-1]
+    if n < 2:
+        raise ValueError("concentration needs at least two assets")
+    return ((weights * weights).sum(-1) - 1. / n) / (1. - 1. / n)
 
 
 def initial_pending_action(num_assets: int) -> np.ndarray:
@@ -337,7 +350,7 @@ class Agent:
         metrics = {"critic_loss": critic_loss.item(), "actor_loss": None,
                    "target_mean": targets.mean().item()}
         if self.critic_updates % self.config.policy_delay == 0:
-            if self.config.turnover_lambda:
+            if self.actor_regularised:
                 metrics["actor_loss"] = self.update_actor(states, metrics=metrics)
             else:
                 metrics["actor_loss"] = self.update_actor(states)
@@ -349,19 +362,37 @@ class Agent:
     def update_counts(self) -> dict:
         return {"critic": self.critic_updates, "actor": self.actor_updates, "target": self.target_updates}
 
+    @property
+    def actor_regularised(self) -> bool:
+        return bool(self.config.turnover_lambda or self.config.concentration_lambda)
+
+    def actor_penalty(self, weights, pending):
+        """Weighted actor-only penalties. With concentration_lambda = 0 this is exactly the
+        EXP-008 turnover term, with no extra operations and no extra metrics."""
+        c = self.config
+        penalty, terms = None, {}
+        if c.turnover_lambda:
+            penalty = c.turnover_lambda * target_turnover(weights, pending).mean()
+        if c.concentration_lambda:
+            concentration = c.concentration_lambda * portfolio_concentration(weights).mean()
+            terms = dict(actor_turnover_penalty=0. if penalty is None else penalty.item(),
+                         actor_concentration_penalty=concentration.item())
+            penalty = concentration if penalty is None else penalty + concentration
+        return penalty, terms
+
     def update_actor(self, states, *, metrics=None) -> float:
         self.critics.requires_grad_(False)  # actor loss must not update or accumulate critic gradients
         try:
-            if self.config.turnover_lambda:
+            if self.actor_regularised:
                 states = (states[0].detach(), *states[1:])
             scores = self.actor(states)
             check_finite("actor scores", scores)
             weights = self.policy(scores)
             actor_loss = -self.critics[0](states, weights).mean()  # critic 1 only
-            if self.config.turnover_lambda:
-                penalty = self.config.turnover_lambda * target_turnover(weights, states[0]).mean()
+            if self.actor_regularised:
+                penalty, terms = self.actor_penalty(weights, states[0])
                 if metrics is not None:
-                    metrics.update(actor_q_loss=actor_loss.item(), actor_penalty=penalty.item())
+                    metrics.update(actor_q_loss=actor_loss.item(), actor_penalty=penalty.item(), **terms)
                 actor_loss = actor_loss + penalty
             check_finite("actor loss", actor_loss)
             self.actor_optimizer.zero_grad(set_to_none=True)
