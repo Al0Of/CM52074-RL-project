@@ -131,12 +131,15 @@ class AgentConfig:
     target_noise_clip: float = 0.0     # noise clipped to [-clip, clip]
     seed: int = 0
     device: str = "cpu"
+    turnover_lambda: float = 0.0  # actor only, in scaled reward units
 
     def __post_init__(self):
         for name in ("gamma", "tau", "actor_lr", "critic_lr", "inverse_temperature", "exploration_std",
-                     "target_noise_std", "target_noise_clip"):
+                     "target_noise_std", "target_noise_clip", "turnover_lambda"):
             if not math.isfinite(getattr(self, name)):
                 raise ValueError(f"{name} must be finite, got {getattr(self, name)}")
+        if self.turnover_lambda < 0:
+            raise ValueError("turnover_lambda must be nonnegative")
         if self.actor_lr <= 0 or self.critic_lr <= 0:
             raise ValueError("actor_lr and critic_lr must be > 0")
         if self.num_critics not in (1, 2):
@@ -194,6 +197,14 @@ def project_simplex(v: torch.Tensor) -> torch.Tensor:
     rho = ((u - css / k) > 0).to(v.dtype).mul(k).amax(dim=-1, keepdim=True)  # largest valid k
     theta = css.gather(-1, rho.long() - 1) / rho
     return (v - theta).clamp_min(0.0)
+
+
+def target_turnover(weights: torch.Tensor, pending: torch.Tensor) -> torch.Tensor:
+    """One-way change per row. A reset has no previous fully invested order."""
+    previous = pending.detach()
+    valid = (previous >= 0).all(-1) & ((previous.sum(-1) - 1).abs() <= 1e-5)
+    distance = 0.5 * (weights - previous).abs().sum(-1)
+    return distance.masked_fill(~valid, 0.)
 
 
 def initial_pending_action(num_assets: int) -> np.ndarray:
@@ -326,7 +337,10 @@ class Agent:
         metrics = {"critic_loss": critic_loss.item(), "actor_loss": None,
                    "target_mean": targets.mean().item()}
         if self.critic_updates % self.config.policy_delay == 0:
-            metrics["actor_loss"] = self.update_actor(states)
+            if self.config.turnover_lambda:
+                metrics["actor_loss"] = self.update_actor(states, metrics=metrics)
+            else:
+                metrics["actor_loss"] = self.update_actor(states)
             self.actor_updates += 1
             self.soft_update_targets()
             self.target_updates += 1
@@ -335,12 +349,20 @@ class Agent:
     def update_counts(self) -> dict:
         return {"critic": self.critic_updates, "actor": self.actor_updates, "target": self.target_updates}
 
-    def update_actor(self, states) -> float:
+    def update_actor(self, states, *, metrics=None) -> float:
         self.critics.requires_grad_(False)  # actor loss must not update or accumulate critic gradients
         try:
+            if self.config.turnover_lambda:
+                states = (states[0].detach(), *states[1:])
             scores = self.actor(states)
             check_finite("actor scores", scores)
-            actor_loss = -self.critics[0](states, self.policy(scores)).mean()  # critic 1 only
+            weights = self.policy(scores)
+            actor_loss = -self.critics[0](states, weights).mean()  # critic 1 only
+            if self.config.turnover_lambda:
+                penalty = self.config.turnover_lambda * target_turnover(weights, states[0]).mean()
+                if metrics is not None:
+                    metrics.update(actor_q_loss=actor_loss.item(), actor_penalty=penalty.item())
+                actor_loss = actor_loss + penalty
             check_finite("actor loss", actor_loss)
             self.actor_optimizer.zero_grad(set_to_none=True)
             actor_loss.backward()

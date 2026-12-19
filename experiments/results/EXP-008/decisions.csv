@@ -1,0 +1,3 @@
+pair,gains,mean_gain,falls,reduction,replacements_down,mean_train_delta,max_train_delta,mean_val_delta,max_val_delta,wealth,turnover,constraints,saturation,collapsed_seeds,promising
+B-A,3,2.3658700299769824,3,0.9950830708279095,3,0.2921333333333333,0.6174,-0.025903203817314275,0.1370143149284253,True,True,True,False,2,False
+D-C,3,2.588500588815077,3,0.9949500215404514,3,0.27186666666666665,0.3462,0.158145875937287,0.6278118609406953,True,True,True,False,3,False

@@ -608,3 +608,82 @@ Mean final validation log wealth was -2.479 for A, -2.610 for D and
 saturation versus A while increasing turnover on average. Delayed updates
 reduced critic loss in both contexts but economic effects differed.
 Critic rankings remained unreliable. Close the ablation without tuning.
+
+## EXP-008 | Phase 9 protocol fixed before training (4b7bec7)
+
+Final bounded Area 3 intervention. A and C reuse verified EXP-007 A (corrected
+DDPG) and D (TD3-logit). B and D respectively add one actor penalty. Same
+holdings, training-only preprocessing, data, chronological splits, broker,
+costs, one-step targets, architecture, replay, exploration, schedules, smoothing,
+optimizer settings, pinned single-thread CPU and seeds 0/1/2 as EXP-007.
+5000 interactions per run. Independent full validation at zero and every
+1000 steps. Primary endpoint is final log wealth. No checkpoint selection.
+
+Minimise batch mean of -Q1(s,pi(s)) + lambda I(p) ||pi(s)-p||_1 / 2.
+Use deterministic clean weights and detached submitted pending weights p.
+I is zero without a previous fully invested target, including cash reset.
+Average over the whole batch. Lambda = .005 / training reward scale
+(.01570270184966107). This heuristic 50 bp preference per full reallocation
+changes optimisation only. Retain all broker costs and unmodified TD rewards.
+A pending order can differ from holdings and the penalty is not a cash flow.
+No coefficient search or additional intervention.
+
+H1 executed validation turnover falls. H2 final log wealth rises. H3 >=90%
+filled replacements fall without concentration collapse. H4 compare effects
+across algorithms by seed, including (D-C)-(B-A), without significance claims.
+Report paired B-A and D-C separately, means, medians and sample SD. Promising
+requires strict log-wealth gains in >=2 seeds and positive mean gain, strict
+turnover falls in >=2 seeds and >=25% drop in arithmetic mean gross turnover,
+no material constraint violations and both safeguards below. H3 replacement
+counts are diagnostic, not another gate. No profitability requirement.
+
+* Saturation is max clean target >=.99. Fail if the arm mean increases by
+  more than 5 percentage points versus baseline in training or final validation,
+  or any seed increases by more than 15 points in either. These are absolute
+  tolerances chosen to catch broad increases and isolated large changes.
+* Fail for any regularised seed with >=80% of invested validation closes at
+  effective risky asset count <=1.25, or >=60 consecutive invested closes
+  at that concentration. Also fail for >=60 consecutive closes at >=95%
+  cash. These screen sustained near-single-asset or cash lock-in.
+  Effective count = squared sum of risky weights divided by risky HHI,
+  excluding all-cash marks. Also report maximum asset share, dominant asset
+  persistence and dispersion of submitted targets across time.
+
+Keep EXP-007 economic, constraint and trapezoidal area definitions. Submitted
+turnover sums half L1 between consecutive submissions within episodes (exclude
+entry, include last order). Report training exploration, saturation, separate
+actor Q and weighted penalty losses per update. At 1000, 3000 and 5000 measure
+parameter gradient L2 norms and cosine on the same 64 training states per
+pair, zero-based matched baseline replay indices 10,20,...,640. These are
+snapshot diagnostics, not optimizer steps. Compare final Q1 pair rankings
+on the same four common EXP-007 histories and five candidates under frozen
+online and fixed 20-step continuation. Reference tolerance 1e-8, tied
+predictions half. Compare equal rebalance, buy-hold and matched untrained.
+Any passing result remains exploratory pending confirmation. Retain the
+original comparator for any failure and close development in either case.
+
+### EXP-008 findings and implementation freeze
+
+[Report](results/EXP-008/README.md), [methods](results/EXP-008/METHODS.md)
+and [decision criteria applied](results/EXP-008/decisions.csv).
+Every regularised run improved final validation log wealth and reduced
+executed turnover. Mean turnover fell by about 99.5% in both algorithms.
+Training saturation rose by 29.2 and 27.2 percentage points. Two DDPG
+and three TD3-logit seeds had same-asset concentration streaks of 336 to
+408 closes. Neither intervention passed. Keep turnover_lambda at zero
+and close algorithm development. Reserve final evaluation for a separate
+frozen protocol. No test data were accessed.
+
+### EXP-008 review outcome (19 December 2026)
+
+Accepted after independent review. Before this commit the archive
+EXP-008-independent-review.zip matched SHA-256
+054c781777c58038f58547b752be62153576be54dca9c4032ccc7861992f1e57. The ZIP
+was intact and all 34 entries matched. The 29 overlay files and the tracked
+patch were identical to the working tree, and all 144 private hashes matched
+../CM52074-EXP008. Paired gains, the turnover reduction as a ratio of arm
+means (99.51% and 99.50%), the saturation and concentration safeguards and
+all 12 AUC values were recomputed from final.csv and validation.csv. They
+matched decisions.csv. The adoption decision is unchanged. origin/main was
+still f296f36 at fetch time, and its scripts/Env2.py matches this checkout.
+The handover note and review ZIPs stay out of Git.

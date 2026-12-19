@@ -1,0 +1,12 @@
+EXP-008 | 19 December 2026 | local base 4b7bec7
+Archive verification before the EXP-007 commit: ZIP intact, 30/30 SHA-256 entries, working files and 360 private hashes matched.
+Before actor edit: experiments.verify006 passed 117 + 20 EXP-003 and 402 + 38 + 411 EXP-005 checks (overlapping lists).
+Before actor edit: experiments.exp007 check passed.
+EXP-008 preflight: Verified six CPU controls, 30 trained validation links, pins, scale and initial alignment.
+pytest -q -p no:cacheprovider tests/test_exp008.py tests/test_exp007.py tests/test_td3_agent.py tests/test_td3_mechanisms.py tests/test_holdings.py tests/test_financial.py tests/test_execution.py tests/test_tradingenv_semantics.py --tb=short
+145 passed in 200.28s (0:03:20)
+
+Post-run audit: 12 full training histories, 60 trained checkpoints, 3 shared untrained histories.
+First 64 transitions, final RNG states and updates checked per pair. No financial violations.
+240 candidate rows, controls verified against 120 EXP-007 records.
+36 gradient samples (64 replay states per batch). All 12 AUC sums independently checked.
