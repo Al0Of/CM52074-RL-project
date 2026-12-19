@@ -1,0 +1,19 @@
+EXP-007 pre-training checks | 19 December 2026
+Base 1aa2c29, origin/main f296f36. No remote write.
+Python 3.12.10, torch 2.10.0+cpu, OMP_NUM_THREADS=1, MKL_NUM_THREADS=1.
+experiments.verify006
+003 117 verified
+003 20 verified
+005 402 verified
+005 38 verified
+005 411 verified
+experiments.exp007 check
+Verified pins, CPU, archived sources, data, six training protocols, 30 validation links, initial weights and streams.
+pytest -q -p no:cacheprovider tests/test_exp007.py tests/test_execution.py tests/test_holdings.py tests/test_td3_mechanisms.py tests/test_tradingenv_semantics.py tests/test_financial.py --tb=short
+105 passed in 76.28s (0:01:16)
+
+Post-run audit passed for 21 training histories, 105 checkpoint validations,
+three shared initial actors and three benchmarks. No constraint violations.
+420 candidate rows, three continuation modes. All 360 reused-arm mode
+comparisons matched EXP-005 Q1 and realised G20 within tolerance.
+Repeated probe.csv SHA256 f7e50004fb7d7d6b70c41aef94241590b674a4affde0b6ab9637ee1e2fd36b80.

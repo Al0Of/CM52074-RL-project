@@ -530,3 +530,81 @@ two. Neither improved contrast error. Only 64 of 18,090 same-date pairs
 qualified as local in holdings-aware TD3. Sparse coverage was not established
 as causal. Close this investigation without a pilot or agent changes.
 Economic effects of the alternatives remain untested.
+
+## EXP-007 | Phase 8 protocol frozen before new outcomes (base 1aa2c29)
+
+Area 3, development only. [Fujimoto et al.](https://proceedings.mlr.press/v80/fujimoto18a.html)
+motivate twin minimum targets, less frequent policy/target updates and target
+smoothing as approximation-error controls. Test whether each improves final net
+log wealth, reduces instability, saturation and costly turnover and improves
+sample efficiency and critic ordering here. No directional preference between
+smoothing geometries. [Agarwal et al.](https://arxiv.org/abs/2108.13264)
+motivate exposing few-run uncertainty. Report all matched seeds and differences,
+mean, median and sample SD, no significance claims or task-level extrapolation.
+
+| Arm | Critics | Actor and target period | Target perturbation (SD, clip) |
+|---|---:|---:|---|
+| A corrected DDPG | 1 | 1 | none |
+| B twin DDPG | 2 | 1 | none |
+| C twin delayed | 2 | 2 | none |
+| D TD3 logit | 2 | 2 | scores (.2, .5) |
+| E TD3 projection | 2 | 2 | weights (.025, .0625) then simplex projection |
+| F single delayed | 1 | 2 | as E |
+| G twin immediate | 2 | 1 | as E |
+
+One-step TD with the clipped minimum for twins. Paired left minus right
+contrasts B-A, C-B, E-C, D-C, E-F, E-G, E-D, E-A, D-A. Conditional
+comparisons only. Delay jointly changes update counts for actor and targets.
+Noise units differ. Measure actual weight L1 versus unsmoothed target.
+Use the same EXP-005 holdings-aware attention architecture, initial actor and
+first critic per seed, replay sampling and independent exploration/target
+noise streams. Check streams and parameters, allow different trajectories.
+
+Use EXP-005 snapshot and chronology (1508 train, 503 validation, no reserved
+rows read), training preprocessing, 1% spread, 2 bp fees, .02 threshold,
+one-step queue and funded fractional broker. Scaled log return using training
+scale .01570270184966107 clipped to +/-2. Unscaled softmax, Gaussian score
+exploration SD .1, gamma .99, tau .005, Adam actor .0001 / critics .001,
+batch 64, capacity 10000. Pinned CPU environment, one thread, seeds 0/1/2,
+5000 steps. Reuse only verified EXP-005 B as A and D as E, common untrained
+holdings actors and equal rebalance, equal buy-hold and seed-0 random benchmarks.
+No CUDA baselines. Stop on errors, nonfinite outputs or constraint failure,
+never on losses. No tuning. Validate independent frozen actors over all 489
+actionable validation steps at 0 and every 1000 steps through 5000.
+
+Primary outcome log(final NLV / initial NLV) at 5000. Also net simple
+return, zero-rate daily Sharpe (sample SD, sqrt 252), worst peak drawdown
+(signed), summed gross traded notional / pretrade NLV, total execution loss
+and log drag, mean risky HHI and half-L1 allocation error including cash
+after first submission, count reallocations >=90% including cash (skip entry),
+cash below -1e-7, short holdings or risky exposure >1+1e-12. Use EXP-003
+financial definitions. Summarise validation checkpoint changes and sample SD,
+final change from initialisation, trapezoidal log-wealth area over interactions
+and area / 5000. Target is equal-rebalance validation log wealth. Report first
+checkpoint meeting it including zero, first post-training hit, and first return
+after a miss, leaving unreached events missing. Report wall time separately.
+
+Training diagnostics per 1000 steps and overall include logged critic loss
+(sum across critics and per critic), absolute batch mean Q, twin absolute gap
+where applicable, parameter gradient norms on updates, clean max weight >=.99,
+exploration and smoothing weight L1, update counts. Disagreement is not bias.
+Final Q1 probes for all seven arms on the first four EXP-005 common validation
+indices (12,41,70,99). Repeat, equal, concentrate on pending maximum, replace
+toward minimum and actor. Compare to discounted 20-step broker rewards under
+fixed candidate repetition and frozen online continuation. No critic tail.
+Average non-tied pair order within histories (reference tolerance 1e-8,
+prediction ties half), Q range, signed predicted minus realised differences
+against repeat, absolute contrast errors, preference over repeat when actual
+second-fill cost rises, and sign agreement of feasible directional derivatives
+toward candidates with endpoint differences. These pathwise diagnostics omit
+the tail and do not estimate true expected values. No retrospective selection.
+
+### EXP-007 findings
+
+[Formal report](results/EXP-007/README.md) and [reproduction](results/EXP-007/REPRODUCE.md).
+All 21 runs completed. No trained checkpoint met equal rebalancing.
+Mean final validation log wealth was -2.479 for A, -2.610 for D and
+-3.786 for E. D beat E in every seed. Both full variants reduced training
+saturation versus A while increasing turnover on average. Delayed updates
+reduced critic loss in both contexts but economic effects differed.
+Critic rankings remained unreliable. Close the ablation without tuning.

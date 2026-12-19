@@ -106,16 +106,18 @@ def validation_action(args, market, env, data):
     return bind_policy(policy, market, selected=(1, env))
 
 
-def run(args):
+def run(args, *, prepared=None, preset=None):
     training = args.mode == "train"
-    market, env, data = prepare(args.data, args.mode, args.reserve)
+    market, env, data = prepared if prepared is not None else prepare(args.data, args.mode, args.reserve)
     hold = not training and args.policy == "buy-hold"
     hold_rows = []
     n = len(data["assets"])
     agent = None
     if training:
         settings = dict(seed=args.seed, batch_size=args.batch_size, device=args.device)
-        if args.variant in ("ddpg", "twin"):
+        if preset is not None:
+            config = preset
+        elif args.variant in ("ddpg", "twin"):
             factory = AgentConfig.ddpg if args.variant == "ddpg" else AgentConfig.twin_ddpg
             config = factory(**settings)
         else:
