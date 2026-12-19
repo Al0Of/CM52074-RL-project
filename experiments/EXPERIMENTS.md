@@ -237,32 +237,14 @@ smoothing 0.025/0.0625, `--state original`, CPU, one thread, seeds 0–2,
 CPU reference baselines for future paired comparisons. Change one factor at
 a time against them.
 
-**Research priorities, in order.** None of the approaches below has been
-implemented. Each should start offline on the existing EXP-005 snapshots and
-replay where possible, before any new training.
-1. *Delayed credit assignment.* A candidate's own fill is first rewarded at
-   t+1. Measure the action-dependent signal in one-step TD targets versus
-   two-step targets (r_t + γ r_t+1 + γ² Q′), and delay-aware targets that
-   attribute the t+1 execution cost to the submitting action, on frozen
-   snapshots [D21].
-2. *Action variation in replay.* Measure how often replay holds materially
-   different actions (≥ 2% per-asset change) near the same state, using
-   window and holdings distance.
-3. *Critic action-gradient quality.* Compare ∇ₐQ along feasible simplex
-   directions on RL critics with finite-difference realised and held-fixed
-   contrasts (the EXP-005A direction method on real snapshots).
-4. *Softmax saturation and ineffective exploration.* Quantify how often
-   policies reach ≥ 99% concentration, the actor gradient there and the share
-   of exploration noise that crosses the 2% threshold (EXP-001 warned of
-   saturation).
-5. *Controlled improvements to the critic's learning signal.* Candidates,
-   one at a time: two-step targets, delay-aware cost attribution, exploration
-   calibrated to cross the threshold, reward-clipping ablation.
-6. *TD3 mechanism ablations* (EXP-006): twin critics, policy delay and
-   target smoothing separately.
-7. *Explicit risk-aware optimisation* (EXP-008).
-8. *Final robustness and generalisation evaluation* (EXP-009), using the
-   test split once, only after the protocol is frozen.
+**Current priorities after EXP-006.** Delayed credit and replay coverage
+diagnostics are complete. Keep standard one-step TD. Defer replay augmentation
+and new algorithms. EXP-007 is the formal TD3 mechanism study with holdings
+visible in all arms. Use EXP-005 B and D for matched CPU baselines only after
+compatibility checks. A and C remain original-state references. Include
+feasible critic gradients, saturation and effective exploration in EXP-007.
+Risk-aware work and final generalisation remain separate future decisions.
+Keep the test split sealed.
 
 **Supporting literature.**
 [L16] Lillicrap et al. (2016), [Continuous control with deep reinforcement learning](https://arxiv.org/abs/1509.02971).
@@ -506,3 +488,45 @@ The delayed-execution task is the multi-step check: an action affects only the n
 **Exploratory development probes** (`experiments/results/TD3-development-probes/`, not pre-registered): episodes to reach 90 % of the delayed-task optimum on seeds 0/1/2 were DDPG 20/20/20, twin DDPG 20/50/20, TD3-logit 80/30/50, TD3-projection 50/60/30. TD3-logit sat at −0.48 to −0.49 for 10–20 episodes in seeds 0 and 2 before recovering; the cause has not been investigated. The bandit was probed on seed 0 only.
 
 **Limitations:** three seeds on easy synthetic tasks cannot rank the variants; TD3's slower learning here may come from the halved actor-update rate or the more cautious twin-critic target, neither tested. Smoothing settings are provisional and untuned. Nothing has run on CUDA or real data.
+
+## EXP-006 | Phase 7 pre-experiment protocol (base a4014b2)
+
+Area 3, development only. Inputs frozen at EXP-005. No search or exploration changes.
+
+* H1. Delayed execution removes all first-reward contrast. On common validation
+  histories at final D snapshots, expect nonzero second-reward range on most
+  dates and median one-step target range below half the two-reward range.
+  Compare five EXP-005 actions with paired smoothing, fixed intermediate behaviour,
+  discounted realised paths and bootstraps separately. Report within-state variance,
+  ranges, paired differences and pair order (ignore reference ties, score forecast ties half).
+* H2. Concentration reduces local coverage. Compare first and last 1000 steps,
+  all A-D seeds, submitted and filled risky weights. Near duplicates have L1
+  below .02. Compare same dates conditional on both pending and held L1 at most
+  .10. Check candidate support and ranking association descriptively.
+* H3. Intermediate submissions affect only the queue through the second reward.
+  Require exact equality of physical records and observations on paired histories,
+  including generated constraint cases, before using pending replacement.
+* H4. Compare one, observed two and (if H3 passes) corrected two with fresh
+  matched twin critics on fixed D training replay, 2000 updates per arm and seed,
+  common frozen final target actor per seed, projection smoothing. Evaluate Q1
+  on distinct validation histories against long discounted smoothed-policy
+  rollouts (no critic tail), paired across arms. Supplement with an exact toy.
+  Primary endpoint is mean within-history pair agreement. Require at least
+  +5 percentage points over one, positive in at least two of three seeds,
+  lower mean absolute pair contrast error and no worse mean return RMSE,
+  with finite stable learning. Select highest qualifying agreement. Residual
+  loss alone cannot qualify. Only then implement and pilot the selected arm
+  against D (0-2, 5000 steps, 1000-step evaluations). Otherwise stop.
+  Treat seed and date dependence as limiting inference throughout.
+
+### EXP-006 closure after independent review
+
+[Report](results/EXP-006/README.md) and [methods](results/EXP-006/METHODS.md).
+The reviewed archive passed integrity and 80 checksum checks. Across 480
+paired paths the intermediate decision changed only the pending order.
+Two-step targets restored action contrast, but held-out critic agreement
+was 44.4% for one step, 43.9% for observed two and 41.9% for corrected
+two. Neither improved contrast error. Only 64 of 18,090 same-date pairs
+qualified as local in holdings-aware TD3. Sparse coverage was not established
+as causal. Close this investigation without a pilot or agent changes.
+Economic effects of the alternatives remain untested.
