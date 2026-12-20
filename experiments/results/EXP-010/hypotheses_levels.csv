@@ -1,0 +1,6 @@
+hypothesis,supported,detail
+H1,no,"L1 learned False, L2 learned False at 20,000"
+H2,no,L2 learned False; advantage correlation positive in 0/3 signal seeds (mean -0.025)
+H3a,no,"L4SF learned False; L3 learned False, mean S -0.273 (TD3 0.061, SAC 0.831); calm turnover PPO 5.488, TD3 52.198, SAC 17.242"
+H6 vs td3,yes,"td3 learns where PPO does not: [(1, 20000), (2, 5000), (2, 20000), (3, 20000)]; PPO learns where td3 does not: []"
+H6 vs sac,yes,"sac learns where PPO does not: [(1, 20000), (2, 20000), (3, 20000)]; PPO learns where sac does not: []"

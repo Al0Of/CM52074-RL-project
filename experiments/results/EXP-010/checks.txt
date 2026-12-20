@@ -1,0 +1,55 @@
+EXP-010 checks, deviations and incidents (20 December 2026)
+
+Repository
+- git fetch (twice, before implementation and again before EXP-010B): origin/main is still f296f36, with no new teammate commits. No teammate file was modified.
+- EXP-009B was verified against its review archive: SHA-256 edd497fd... matched, along with 43/43 internal checksums, the working tree, the tracked patch, 1,130/1,130 private hashes and 36/36 interrupted-run hashes. It was closed (no TD3-logit confirmation, two qualifications) and committed locally as f95afa0. Nothing was pushed.
+- EXP-010 changes no existing tracked file except experiments/EXPERIMENTS.md, which links the new experiments/AREA3.md. exp010.verify checks that all shared code (Env2, holdings, TD3, SAC, dirichlet, financial, execution, checkpoints, exp007/008, sac009, levels009/009b, synth008b, probe009b, report009, lock file) is unchanged since f95afa0.
+- Older reviewed reports are unchanged. At the user's request, AREA3.md is the consolidated summary in the six-heading format.
+
+Protocol timing
+- The protocol section and six files (PPO.py, levels010.py, exp010.py, probe010.py, LITERATURE.md, test_exp010.py) were hashed at 2026-12-20T19:10:08Z, before any EXP-010 training. The protocol hash (e922b020...) and all six file hashes still match after the runs.
+- Written after the hash, for analysis, diagnosis and packaging only: report010.py, check010.py, review010.py, README.md, METHODS.md, REPRODUCE.md, AREA3.md and this file.
+- No setting, gate, budget, benchmark or hypothesis rule changed after outcomes were seen.
+
+Pre-training verification
+- 21 EXP-010 unit tests passed before training (6.85 s). They cover:
+  - initialisation equal to SAC's actor and first critic, and the first sampled action equal to SAC's;
+  - exact Dirichlet log densities, including near-saturated actions;
+  - clipped-surrogate values and gradients for positive and negative advantages;
+  - GAE against hand calculations (lambda 0 and 1), ends and terminals, and bootstrapping from stored final observations at truncations and rollout boundaries;
+  - the ratio equal to 1 before the first step; old log-probabilities and actions unchanged across epochs;
+  - every sample visited once per epoch; no stale rollout reuse; read-only stored data;
+  - actor/value gradient isolation, RNG isolation and checkpoint reconstruction;
+  - action-reward pairing under the one-step queue;
+  - existing agents unchanged.
+- exp010.verify passed: pins, frozen shared code, and PPO/SAC initial alignment.
+- Smoke tests: a 1,000-interaction generated run, and a 2,000-interaction historical run crossing the data end inside a rollout (episode_ends = 1). The maximum initial ratio error is about 5e-4 (N = 4) and 1.5e-3 (N = 10), from float32 recomputation.
+
+Runs
+- 24 generated runs (L1, L2, L3, L4SF x signal/control x seeds 0-2, 20,000 interactions), on 2 workers, 19:10-19:35Z, all exit 0. No memory incident.
+- Training took about 67 s per run and evaluation about 51 s.
+
+Implementation gate
+- PPO learned neither L1 nor L2 at 20,000 (levels_learns.csv), so no historical run, benchmark, probe or historical analysis was executed. exp010 run refuses to start without an L1 or L2 pass.
+- The recomputed TD3-logit and SAC decisions equal the published EXP-009 and EXP-009B decisions (asserted in report010).
+
+Implementation investigation (after the gates failed)
+- In the run logs, the immediate executed reward is positively correlated with the excess weight on the opportunity asset (L1 .026-.051, L2 .025-.050), so rewards are attached to the right actions.
+- Advantages are attached to the right steps: update() returns them in rollout order, and they are written to the same rows.
+- Known-answer diagnostic (check010.py, 9 runs, 2 workers, exit 0): the noise-free L1 reward c(w_k - 1/4).
+  - Extra opportunity weight at 20,000: c = 0: .002; c = .62: .038 (seeds .031/.046/.038); c = 10: .035 (.034/.044/.028).
+  - The direction is correct in every seed, and progress is slow and independent of the reward scale. A scratch version run earlier with seed 0 gave the same values.
+- No implementation fault was found.
+
+Analysis fixes after outcomes (no effect on runs)
+- report010: tradingenv (imported through Env2) attaches NDFrame.level, which shadows df.level. All column reads use df["level"]. The gate definitions are unchanged.
+- report010: added levels_ppo_diagnostics.png, a per-update diagnostics figure for the generated signal runs, because the historical diagnostics figure cannot be drawn without historical runs.
+
+Hypothesis note
+- H6 is formally "supported" under its predefined rule against TD3-logit and SAC. The report explains why that carries little information when PPO learned nothing.
+
+Regression
+- Full suite, tests/ with no deselection or skips: 266 passed, 289 warnings, in 907 s (20 December, 20:17-20:32Z, after all EXP-010 runs). This is 239 earlier tests, the 21 EXP-010 tests and the 6 EXP-010B tests, which were written before this run.
+- Warnings: 288 are pandas deprecation notices (Pandas4Warning, Series.dropna inplace) raised inside the third-party tradingenv 0.1.3. One is a PyTorch UserWarning: scripts/SAC.py:111 converts the temperature tensor to float without detach(), in test_exp009::test_temperature_update_direction. It has no effect on results.
+- Correction to EXP-009B's checks.txt, which is committed and left unchanged: it described all 289 warnings as pandas notices. The same SAC warning was present then, because SAC.py and test_exp009.py are unchanged since 167d87b, so that statement was off by one.
+- Output: ../CM52074-EXP010/regression.txt (hashed in the archive).

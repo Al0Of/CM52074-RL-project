@@ -1,0 +1,8 @@
+# EXP-010 protocol fixed 2026-12-20T19:10:08Z, before any EXP-010 training
+e922b020686e9dee43166f0b28ac3bacca35fdba59b47ce78ce352909bb7ec8d  EXPERIMENTS.md from '## EXP-010' up to '\n### EXP-010 findings' (CR removed)
+fd7e3b5a7f1f69649de527555629a0ab5691a0dd5c03f5e87b7b5c485e6ad911 *scripts/PPO.py
+c4e9b2bdb707d90d66b05e7db379661ca50256cba6e93a094c03dab0dc1d39e9 *experiments/levels010.py
+c9784a51219c873701ada58e4276b6b776834f1ffdbc4ca2b211046ab717c8a3 *experiments/exp010.py
+9196a25b505275f4f271c8a6df88a2d8b7a9c4ebce5f679dea519de0b82c2e93 *experiments/probe010.py
+f6c0c762e34e2a782bd6f6e72d7fe9287cb455e3dfb6a1fbb14703e2127deb39 *experiments/results/EXP-010/LITERATURE.md
+4b439a957dc41ba6146af968a1875e33d00ccdc33daa052d80c47fd85dacee4b *tests/test_exp010.py

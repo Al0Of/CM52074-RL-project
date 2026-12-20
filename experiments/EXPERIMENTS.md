@@ -1,5 +1,7 @@
 # Experiments
 
+**Short version:** [Area 3 research summary](AREA3.md) gives each experiment's objective, finding, decision and limitations on one page.
+
 Record experiments when they are conducted, including unsuccessful runs where informative. Use the structure below consistently. Store actual results and figures in `experiments/results/` when available, and link to them from the corresponding entry. Keep final-test evaluation separate from development and validation.
 
 ## EXP-003 — Provisional individual financial pilot
@@ -1144,3 +1146,183 @@ Full report: `experiments/results/EXP-009B/README.md`. Incidents and deviations:
   * The uniformly averaged single-asset benchmark is not necessarily the expected return
     of TD3's asset-selection process.
 * **Next.** EXP-010: simplex PPO.
+
+## EXP-010 | Phase 12 protocol fixed before training (base f95afa0)
+
+**Question.** Can an on-policy method that learns from realised trajectory advantages,
+rather than from a critic's action gradient, learn adaptive portfolio behaviour where DDPG,
+TD3 and SAC did not? Literature: `results/EXP-010/LITERATURE.md`.
+
+**Algorithm.** Dirichlet PPO (`scripts/PPO.py`), implemented from Schulman et al. (2017,
+2016) with partial-episode bootstrapping (Pardo et al. 2018).
+- **Actor.** The EXP-009 Dirichlet actor. With the same seed, its initial weights and κ equal
+  SAC's.
+- **Value network.** V(s) is the holdings-aware critic with its action input at zero. Its
+  initial weights equal SAC's first critic.
+- **Rollouts.** On-policy rollouts with exact log densities of the submitted targets.
+- **Updates.** Truncated GAE, the clipped surrogate, minibatch advantage normalisation and
+  squared-error value regression. Separate Adam optimisers and gradient-norm limits. No
+  replay buffer, value clipping or learning-rate annealing.
+- **Episode ends.** Every data end is a time limit: bootstrap, never propagate advantages
+  across a reset.
+
+**Settings, frozen now (no search):**
+
+| Setting | Value |
+|---|---|
+| γ | .99 |
+| GAE λ | .95 |
+| Clip ε | .2 |
+| Rollout | 500 interactions |
+| Epochs | 4 |
+| Minibatch | 50 (10 per epoch, 40 gradient steps per update) |
+| Actor learning rate | 3e-4 |
+| Value learning rate | 1e-3 |
+| Gradient-norm limit | .5 for each network |
+| Entropy coefficient | 0 |
+| Initial κ | 999 for N = 10 and 399 for N = 4 (EXP-009 calibration) |
+| κ bounds | [N, 1e5] |
+| Mean floor | 1e-3 |
+| Adam ε | PyTorch default |
+
+Justifications are in the literature synthesis, §5. Over 20,000 interactions this gives 40
+policy updates and 1,600 minibatch steps for each network.
+
+**Generated levels.**
+- **Tasks.** PPO on L1, L2, L3 (`levels009`) and L4SF (`levels009b`). Each has signal and
+  indicator-ablated tasks, with seeds 0-2: 24 runs.
+- **Budget.** Each run trains continuously to 20,000 interactions. The 5,000 checkpoint is
+  the same run after its tenth update.
+- **Evaluation.** Untrained, 5,000 and 20,000 actors, evaluated deterministically (Dirichlet
+  mean) and stochastically (seeded draws, the EXP-009 streams). Paths, benchmarks, metrics
+  and the EXP-009 gates are unchanged.
+- **Gates.** A seed passes when U > 0, S > 0, R >= .15, R - Rc >= .10 and capture >= .25. A
+  level is learned when at least 2 seeds pass and the mean U and S are both positive, in
+  either evaluation mode.
+- **Comparisons.** TD3-logit and SAC from EXP-009, at 5,000 and 20,000 for L1-L3, and from
+  EXP-009B at 20,000 for L4SF. No off-policy L4SF run exists at 5,000.
+- **Caveat.** The ablated controls still carry regime information through returns.
+
+**Implementation gate.** L1 and L2 are the mandatory implementation-learning gates.
+- **Both fail at 20,000.** The historical runs do not start. The implementation is
+  investigated and the failure reported first.
+- **Exactly one passes.** The historical runs proceed, and the failed gate is reported.
+- **No tuning** after outcomes in any case.
+
+**Historical runs.** The EXP-009B protocol with PPO:
+- Unchanged data, splits, holdings-aware state, encoder, broker (1% spread, 2 bp commission,
+  2% threshold, one-step queue, self-financing), reward scale and clipping, and CPU pins.
+- No penalties.
+- Seeds 0-2, 20,000 interactions each.
+- **Validation** at 0, 1000, 2000, 3000, 4000, 5000, 7500, 10000, 12500, 15000, 17500 and
+  20000. The deterministic mean is primary. The sampled policy (seed 8,000,000 + 1000 seed +
+  step) is secondary.
+- **Training period** at 0, 5000, 10000 and 20000.
+- **Benchmarks** are recomputed and checked against EXP-009B.
+- **Comparisons.** DDPG, TD3-logit and SAC from EXP-009B at matched budgets.
+- **Probe.** On the 16 common held-out dates: PPO policy preferences against realised
+  fixed-candidate returns (also for the EXP-009B algorithms), and the value association.
+- At most two concurrent training workers. No test data.
+
+**Hypotheses and decision rules.** None is assumed true. "Learns" means the gate above.
+
+* **H1 (adaptive learning on generated tasks).** Supported if PPO learns L1 and L2 at 20,000.
+  Partly supported if it learns exactly one. Results for L3 and L4SF at both budgets are
+  reported regardless.
+* **H2 (useful advantages under delayed execution).** Supported if PPO learns L2 at 20,000
+  and, on the L2 signal runs, the Pearson correlation is positive in at least 2 seeds.
+  - The correlation is between each step's GAE advantage and the excess weight (w_k - 1/N)
+    that the target puts on the asset that is the opportunity when the target executes (the
+    next step's regime).
+  - It is computed over all 20,000 interactions, on steps in an opportunity regime.
+  - The same statistic is reported for L1 (executing step = current step), L3, L4SF and the
+    controls. The correlation is partly mechanical (the advantage includes the reward the
+    target earns), so it is read as evidence that advantages credit useful actions, not that
+    they cause learning.
+  - The L1-to-L2 change in mean U is compared descriptively with TD3-logit's and SAC's.
+* **H3 (more cost-aware than TD3 and SAC).**
+  - *Generated (H3a).* Supported if, at 20,000, either:
+    - PPO learns L4SF (neither TD3-logit nor SAC did); or
+    - PPO learns L3 with a mean deterministic S above both TD3-logit (.061) and SAC (.831),
+      and a mean calm turnover below both.
+  - *Historical (H3b).* Supported if, at 20,000 in deterministic evaluation, PPO's validation
+    log wealth exceeds both TD3-logit's and SAC's in at least 2 seeds and in the mean, while
+    passing both EXP-008 safeguards in every seed.
+* **H4 (no persistent concentration or excessive turnover).** Supported if every historical
+  seed at 20,000 (deterministic) meets all of the following:
+  - concentration safeguard: under 80% of invested closes at effective count <= 1.25, and no
+    run of 60 or more such closes;
+  - saturated targets (largest weight >= .99) on under 5% of closes;
+  - validation turnover below 45.3, one tenth of the mean turnover of seeded random
+    allocation (453).
+* **H5 (historical economic performance and sample efficiency).**
+  - *Economic (H5a).* Supported if PPO meets the EXP-009B candidate rule at 20,000
+    (deterministic): it beats its untrained actor, equal rebalancing and buy-and-hold in at
+    least 2 seeds and in the mean.
+  - *Sample efficiency (H5b).* Supported if PPO's mean learning-curve area over 0-20,000
+    exceeds DDPG's, TD3-logit's and SAC's, and its mean log wealth at 5,000 exceeds theirs.
+* **H6 (needs more interactions than off-policy methods).** Judged separately against
+  TD3-logit and against SAC on L1-L3 (L4SF lacks a 5,000 off-policy comparison).
+  - *Supported against X* if, at 5,000 or 20,000, X learns a level that PPO does not learn
+    at that budget, and PPO learns no level at either budget that X does not.
+  - *Rejected against X* in the reverse case. *Mixed* otherwise.
+  - This compares interactions, not gradient steps or computation: PPO takes about 0.08
+    gradient steps per interaction, against about 1 for the off-policy methods.
+
+**Confirmation candidate (new for EXP-010, fixed now).** A historical configuration becomes a
+candidate for a separate confirmation experiment on additional seeds only if, at 20,000
+(deterministic), all of the following hold:
+- it meets the EXP-009B rule (beats its untrained actor, equal rebalancing and buy-and-hold in
+  at least 2 seeds and in the mean);
+- it passes both EXP-008 safeguards in every seed (concentration as in H4; mean target
+  saturation no more than 5 points above its untrained actor, and no seed more than 15);
+- it is not a static copy. In each seed, the mean half-L1 distance of executed weights from
+  equal weights is at least .05 (not a near-equal copy), and the dominant asset is held in
+  under 95% of closes (not a single-asset copy).
+
+This adds requirements for EXP-010 only. The EXP-009B rule and its decision stand unchanged.
+
+**Reporting.**
+- Every seed, paired differences and learning curves are reported.
+- PPO diagnostics: ratio distribution, approximate KL, clip fraction, entropy, κ, advantage
+  distribution, value error and explained variance, and gradient norms per update.
+- Deterministic and stochastic results are kept separate.
+- Repeated passes over one history are not new data. Three seeds and one market path support
+  no claims of generality.
+- Cross-family comparisons do not isolate a mechanism.
+- After EXP-010: no TQC, no change to the cost regime, no other algorithms in this task.
+
+### EXP-010 findings (pending independent review)
+
+Full report: `experiments/results/EXP-010/README.md`; deviations and tests: `checks.txt`. No
+criterion or setting changed after outcomes were seen.
+
+* **Generated levels.** PPO learned no level at 5,000 or 20,000 (0 of 3 seeds passing
+  anywhere). At 20,000 (deterministic):
+  - mean signal response R was .004 (L1), .005 (L2), .004 (L3) and .001 (L4SF), against TD3-logit's
+    and SAC's .45–.68 on L1–L3;
+  - the gain over the untrained actor was +.004 and +.008 on L1/L2, and −.105 and −.104 on L3/L4SF,
+    where extra turnover paid costs.
+* **Implementation gate.** L1 and L2 both failed, so no historical run, probe or historical
+  hypothesis was executed. H1, H2 and H3a are not supported. H6 is formally supported against
+  TD3-logit and SAC, but PPO learned nothing, so the data cannot separate "needs more
+  interactions" from "does not learn at these settings". PPO also took 1,600 actor gradient
+  steps against about 20,000.
+* **Implementation check.**
+  - The 21 unit tests pass, and rewards and advantages align with submitted actions in the run
+    logs.
+  - A known-answer diagnostic (`experiments/check010.py`, added after the gates) used L1 states
+    with noise-free reward c·(w_k − 1/4). The extra opportunity weight reached .038 at c = .62
+    and .035 at c = 10, against .002 with no reward: the right direction in every seed, at a
+    rate far below the gate.
+  - The actor gradient was clipped at .5 in every minibatch after the fifth update (raw norm
+    about 4.6), the ratio clip fraction rose to about 23%, and κ drifted from 399 to about 430.
+  - These are candidate explanations, not established causes:
+    - ratio clipping is not a hard bound on allocation change;
+    - gradient clipping does not shrink Adam's steps in proportion;
+    - advantage normalisation alone explains why a 16× larger reward gave the same progress;
+    - equal interaction budgets are not equal optimisation budgets.
+* **Decision.** EXP-010's adoption decision stands: PPO at the frozen settings failed the
+  implementation gates and gets no historical runs. A bounded, separately pre-registered
+  follow-up (EXP-010B) varies only the initial concentration and the gradient-norm limit.
+* **Protocol hash.** e922b020... covers the text from "## EXP-010" up to this findings heading.
