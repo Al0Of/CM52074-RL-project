@@ -6,6 +6,11 @@ links to its full report, figures and commit. The full reports are unchanged and
 the record. Formal protocols are in [EXPERIMENTS.md](EXPERIMENTS.md). Last updated
 20 December 2026.
 
+**Status: algorithm development closed (20 December 2026).** Every experiment is committed
+locally as a separate research record (commit under each entry); from EXP-006 onwards each was
+checked against an independent review archive before commit. No final evaluation protocol has
+been agreed, and the test split remains untouched.
+
 ## The setting
 
 **Task.** An agent allocates wealth across ten stocks and cash once per trading day. The
@@ -48,8 +53,9 @@ broker is realistic:
    generated task.
    PPO did not learn even the easiest level (EXP-010). Wider initial exploration helped, but
    not enough (EXP-010B).
-4. **More passes over the same history do not add information.** Twenty thousand
-   interactions are 13 passes over 1,494 days (EXP-009B).
+4. **A longer historical budget did not resolve learning (EXP-009B).** Twenty thousand
+   interactions are 13 passes over the same 1,494 days, not new market information. Other
+   budgets or protocols were not tested and could still help.
 
 ---
 
@@ -354,14 +360,15 @@ settings. The optimisation moved the policy too slowly. Possible reasons:
 - the ratio objective.
 
 These are hypotheses: ratio clipping is not a hard bound, Adam partly offsets gradient
-clipping, and PPO takes about 12× fewer gradient steps than TD3 and SAC per interaction.
+clipping, and PPO takes far fewer actor updates per interaction. At 20,000 interactions PPO made
+1,600 actor updates, TD3 about 10,000 (9,968, with policy delay 2) and SAC about 20,000 (19,937).
 
 **Next decision.** The decision stands: no historical PPO. One bounded follow-up, EXP-010B, tests
 the initial concentration and the gradient limit on L1.
 
 Links: [report](results/EXP-010/README.md) · figures: [levels](results/EXP-010/levels.png),
 [PPO diagnostics](results/EXP-010/levels_ppo_diagnostics.png), [known answer](results/EXP-010/known_answer.png) ·
-commit: uncommitted, under independent review
+commit `a479b81`
 
 ## EXP-010B: Bounded PPO follow-up (final PPO investigation)
 
@@ -394,12 +401,32 @@ Area 3 priority is now completing the coursework.
 
 Links: [report](results/EXP-010B/README.md) ·
 figure: [learning and mechanics](results/EXP-010B/l1_learning_and_mechanics.png) ·
-commit: uncommitted, under independent review
+commit `3f7b43c`
 
 ---
 
-## Open limitations
+## Qualifications and open limitations
 
+What the experiments do **not** show:
+- **PPO exploration (EXP-010B).** Wider initial exploration improved PPO. Lowering κ also
+  changes the policy's entropy and how strongly the probability ratio reacts to a change in the
+  mean, so the effect of exploration is not fully isolated from these.
+- **PPO gradient limit (EXP-010B).** The gradient-norm limit applied to the value network as
+  well as the actor, so its effect is not purely on the policy update.
+- **Optimisation budgets.** Equal interaction budgets are not equal optimisation budgets. At
+  20,000 interactions TD3 made about 10,000 actor updates, SAC about 20,000 and PPO 1,600. The
+  EXP-010 and EXP-010B reports say "about 20,000 for TD3 and SAC"; for TD3's actor the
+  correct figure is 9,968.
+- **Holdings and TD targets (EXP-005, EXP-006).** A holdings-aware state and stronger
+  (two-step) TD targets did not resolve learning under the conditions tested. That does not
+  prove these factors are irrelevant.
+- **Training budget (EXP-009B).** The 20,000-interaction historical budget did not resolve
+  learning. Benefits from other budgets or protocols cannot be excluded.
+- **Market predictability.** Whether the historical market holds exploitable, predictable
+  structure at all, after costs, was never tested. It remains a hypothesis, and could explain
+  the historical failures as much as any algorithmic cause.
+
+Other limitations:
 - **One market history.** The validation period has been used many times. Three seeds give
   repeatability evidence, not generality.
 - **No final evaluation.** No test-set protocol has been agreed, and no test data have been

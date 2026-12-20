@@ -1465,3 +1465,20 @@ Full report: `experiments/results/EXP-010B/README.md`; deviations and tests: `ch
   EXP-010's decision is unchanged. No historical PPO.
 * **Deviation.** report010b.py was fixed after the runs (a benchmark name in the curve function
   only). The protocol section and the other hashed files are unchanged.
+
+### EXP-010 and EXP-010B review outcome and Area 3 closure (20 December 2026)
+
+* **EXP-010.** Verified against `EXP-010-independent-review.zip` (SHA-256 693b6ba6...): ZIP intact,
+  all checksums matched, and the private manifest matched `../CM52074-EXP010` (219 files). The
+  shared documents differed only by the later EXP-010B additions. Committed as `a479b81`, with the
+  register and summary exactly as archived.
+* **EXP-010B.** Reviewed and accepted. Verified against `EXP-010B-independent-review.zip` (SHA-256
+  9f6d18f4...): 34 checksums, every file identical on disk, private manifest matched
+  `../CM52074-EXP010B` (242 files). Committed as `3f7b43c`.
+* **Decisions unchanged.** PPO is closed; no historical PPO run was made.
+* **Correction.** EXP-010 and EXP-010B say TD3 and SAC took "about 20,000" actor updates at 20,000
+  interactions. The EXP-009B run records give TD3-logit 9,968 (policy delay 2), SAC and DDPG
+  19,937, and PPO 1,600. The accepted reports are left unchanged.
+* **Algorithm development is closed.** The qualifications that apply across experiments are in
+  [AREA3.md](AREA3.md#qualifications-and-open-limitations). No further training, tuning,
+  algorithm, financial download or test-set evaluation is planned in Area 3.
