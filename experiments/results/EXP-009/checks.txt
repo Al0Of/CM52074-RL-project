@@ -1,0 +1,45 @@
+EXP-009 checks, deviations and incidents (19 and 20 December 2026)
+
+Repository
+- git fetch: origin/main is still f296f36, with no new teammate commits. Env2.py, ModelsAttention.py and ReplayBuffer.py are identical to HEAD.
+- EXP-008B was verified (archive SHA-256, 44 internal checksums, 510 private hashes, recomputed gates and AUC, 165 tests) and committed locally as 78138d9. Nothing was pushed.
+- EXP-009 modifies no tracked file except experiments/EXPERIMENTS.md. All shared code is unchanged since 78138d9 (sac009.verify uses git diff on the EXP-008B frozen list plus scripts/TD3.py).
+
+Protocol timing
+- Protocol section and five pre-training files hashed at 2026-12-19T19:34:46Z (protocol.sha256), before any SAC or new TD3 training.
+- Written after the hash and before the runs they drive: experiments/sac009.py (historical runner, before any historical run), report009.py, critic009.py, probe009.py and review009.py (analysis only).
+- tests/test_exp009.py gained two checkpoint-compatibility tests after training. Its hash therefore differs from protocol.sha256. The 33 tests present at the hash are unchanged.
+- No criterion, threshold, budget, coefficient or calibration value changed after outcomes were seen.
+
+Verification
+- Dirichlet densities and entropies equal torch.distributions.Dirichlet (float64).
+- Monte Carlo moments match. The pathwise gradient of c.w matches the exact gradient of c.E[w] within 3e-3 (200,000 draws).
+- Soft targets, entropy signs, terminal masking, temperature direction, gradient isolation, Polyak schedule, stream independence, deterministic and stochastic evaluation, and checkpoint round trips are all tested.
+- SAC and TD3 checkpoints are mutually rejected, and TD3 checkpoints load unchanged.
+- Level checks: immediate versus queued timing, the latest indicator row shows regime[t+W-1], asset-major indexing through state_to_tensor, non-negative cash on L1-L3, buy-and-hold has zero turnover after purchase, training and evaluation seeds are disjoint, and L4 equals the EXP-008B generator.
+- The EXP-008B L4 TD3 untrained actors equal this build's.
+- Historical: sac009.verify re-ran exp008b.verify (pins, controls, data, broker settings). SAC's base actor and both critics are bit-identical to TD3-logit's in all three seeds. There are 36 validations of 489 steps each with zero violations.
+- Regression: full suite, tests/ with no deselection: 228 passed in 1080 s (20 December, during the final Level 3 runs).
+
+Deviations and observations recorded rather than corrected
+- The L4 broker (EXP-008B, unchanged) lets cash go negative, to -3.0% under equal rebalancing, -1.2% under the reference policy and -0.5% under buy-and-hold. L1-L3 use a self-financing broker instead.
+- L1/L2 no-signal controls are not information-free. The opportunity drift (.010) is .83 of daily volatility, so return feature 1 reveals the regime. TD3's L1 no-signal runs beat buy-and-hold (.81 to 1.11 against .665). The control criterion (R - Rc >= .10) is therefore conservative at L1/L2. The criterion is unchanged.
+- L1 and L2 share their evaluation paths, so the delay is the only difference between them. Levels.py was edited for this, and for broker-enforced buy-and-hold, during the pre-training benchmark verification, before the protocol hash.
+- The longer budget was triggered as predefined: SAC failed L1/L2 and both algorithms failed L3 at 5000. Both ran 20,000 interactions at L1-L3. The replay capacity stays at 10,000.
+- Historical runs used the protocol's 5000 interactions, although the generated tasks needed 20,000 for the critic to discriminate actions. The historical results are therefore bounded by an insufficient budget, and this is reported as such.
+- The calibrated initial temperature (1.0e-3 for N = 10, 7.3e-3 for N = 4) fell to about 1e-4 and 3e-4 within the budgets. Entropy then tracked the target, with kappa adjusting downwards.
+
+Incidents (memory)
+1. Longer-budget batch (5 workers, started 20:26Z): Claude Code stopped it for low system memory at 22:31Z. 25 of 36 runs had completed. Five partial SAC L3 folders, each holding only untrained.pt (these runs write logs at the end), were moved unread to ../CM52074-EXP009-interrupted.
+2. Restart with 3 L3 workers plus 1 historical worker (22:32Z): progress stalled from about 22:37Z, probably because the machine slept or was swapping. Both jobs were stopped for low memory at 06:08Z on 20 December. Historical seed 0 (1,792 steps, snapshots 0 and 1000) went to interrupted/train/S-0, and three further L3 partials went to interrupted/second.
+3. My first L3 restart would have failed on those three folders (name clash) and was stopped before any run began.
+4. Final restart: 1 historical and 2 L3 workers. All runs completed.
+
+Reproducibility of interrupted work
+- Historical seed 0 rerun: all 1,792 logged steps are byte-identical to the interrupted log. The actor and critics in actor-0.pt and actor-1000.pt are identical.
+- All eight interrupted L3 initial actors equal the rerun initial actors. No trained output of an interrupted run existed or was read.
+
+Post-hoc analysis fixes (no effect on runs)
+- report009: missing static-flag columns in EXP-007/008 tables were counted as True. Fixed so they are reported empty.
+- report009: figure colours shifted when a series was skipped. Fixed with a fixed palette.
+- probe009: pool reduced from 3 workers to 1 for memory.

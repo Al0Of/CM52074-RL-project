@@ -1,0 +1,8 @@
+8de64d18c55954bf84fd3563aca982d6c8c9e60ef2d76787992e53ce51714017
+20ceacd136ed2beb93eb4fe3827fac78d6a7826987a137c3fad1a183281c2b01 *scripts/dirichlet.py
+3126d810620ee64405fa1b66c62bae1d781b22a69ac54e08dd90d3caef2623a0 *scripts/SAC.py
+3cc9c686e6ee3a39effa21b87c10c44d37df38db5a02fabc2498ecd8b907f359 *experiments/levels009.py
+4829dd7bb73e51b6f7b3e551362023cc6ff18c173774bdd0a36421614c0b3fc3 *experiments/calib009.py
+c22d1b8c49edbccbf16573d2a5b8fa20c47db83acbb937614a26a04e70dd5177 *tests/test_exp009.py
+recorded 2026-12-19T19:34:46Z, EXPERIMENTS.md from '## EXP-009' to end
+verify (after findings were appended): hash EXPERIMENTS.md (CR removed) from '## EXP-009' up to '\n### EXP-009 findings'

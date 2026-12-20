@@ -1,0 +1,3 @@
+case,entropy,target,alpha_after,direction
+entropy below target,-15.0,-10.0,1.0010005235671997,up
+entropy above target,-5.0,-10.0,0.9990004897117615,down

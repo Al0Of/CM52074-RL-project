@@ -804,3 +804,186 @@ was still f296f36, and the teammate files are identical to it.
   CPU build (torch 2.10.0+cpu, one thread) for the checked prefixes and the reruns. They
   were not re-checked on another machine or build. Historical source-hash checks hold on
   their recorded base revisions, not on later checkouts.
+
+## EXP-009 | Phase 10B protocol fixed before training (base 78138d9)
+
+Question: does a from-scratch Soft Actor-Critic with a Dirichlet simplex policy learn
+signal-dependent allocations on progressively harder generated tasks, and where does it
+stop learning compared with TD3-logit? Historical runs are conditional on Levels 1 and 2.
+Turnover and concentration coefficients stay at zero. PPO, TQC and further regularisation
+searches are out of scope.
+
+**Implementation** (scripts/dirichlet.py, scripts/SAC.py). The policy is Dirichlet(kappa m),
+with m = (1 - .001) softmax(scores) + .001/N and scores from the unchanged holdings-aware
+attention actor. With the same seed, that actor is built from the same draws as TD3's, so
+the initial mean equals TD3's initial clean action to within the floor. kappa is one
+learnable scalar per actor, bounded smoothly in log space between kappa_min = N and
+kappa_max = 1e5. Samples, log densities and entropies are those of the Dirichlet on the
+simplex. Reparameterised samples use PyTorch's implicit Dirichlet gradient with dedicated
+generators: interaction, update and target streams, plus per-path evaluation streams. SAC
+follows Haarnoja et al. (2018b, Algorithm 1):
+- two independently initialised soft Q critics with Polyak targets (tau .005), and no value
+  network or target actor;
+- y = r + gamma (1 - terminal) [min Qbar(s', a') - alpha log pi(a'|s')] with a' ~ pi;
+- actor loss mean[alpha log pi(a~|s) - min Q(s, a~)];
+- J(alpha) = mean[-log alpha (log pi + H_target)].
+
+There is one critic, actor and temperature update per interaction once the batch is
+available, and no smoothing, external noise or actor penalties. Episode ends are time-limit
+truncations stored with terminal = 0, as in every earlier run. Soft Q-values include future
+entropy bonuses and are not expected net returns.
+
+**Settings fixed before training.** The entropy calibration (experiments/calib009.py,
+results/EXP-009/calibration*.csv) uses no returns or market data.
+- **kappa_init = N/.1^2 - 1** (999 for N = 10, 399 for N = 4). This matches TD3's Gaussian
+  score noise (SD .1, unscaled softmax) at the uniform mean: L1 displacement .0758 vs .0756
+  and P(any asset crosses the 2% threshold) .298 vs .300 for N = 10; .069 vs .069 for N = 4.
+- **Target entropy = entropy of the symmetric Dirichlet at kappa_init** (-29.85 for N = 10,
+  -7.51 for N = 4). The Gaussian -dim(A) heuristic was designed for a different
+  distribution family and is not used. At this target, a single-asset mean weight of up to
+  .88 (N = 10) or .91 (N = 4) is feasible in every state, with displacement at most about
+  1.15x the reference. Because the constraint applies to the batch average, stronger tilts
+  are feasible in some states. Temperature direction was verified: alpha rises when
+  entropy is below target and falls when it is above.
+- **Initial temperature = marginal execution cost of exploration per nat**, around the
+  uniform mean, between kappa_init and 10 kappa_init: 1.007e-3 for N = 10 and 7.27e-3 for
+  N = 4. It is computed with the broker's spread, commission, threshold and reward scale.
+  The same value is used on every generated level, including those without costs.
+- **Optimisers.** Adam with actor 1e-4 and critics 1e-3 (the repository's TD3 values, for a
+  matched comparison), temperature 1e-3, batch 64, replay 10000, gamma .99, tau .005. The
+  temperature rate is above the paper's 3e-4 because 5000 Adam steps at 3e-4 bound log alpha
+  to about +/-1.5. 1e-3 lets it move about 1 per 1000 updates.
+
+**Progressive benchmark** (experiments/levels009.py). Four assets, the EXP-008B regime
+design, and 10 independent evaluation paths of 500 closes per level. Training paths use
+seeds 1000 seed + episode and evaluation paths use disjoint seeds.
+- L1: boost .010, indicator noise .1, switching 1/30 and 1/25, immediate execution, no costs
+  or threshold.
+- L2: L1 with the one-step queue, on the same evaluation paths as L1.
+- L3: boost .006, noise .1, switching 1/40 and 1/60, 1% spread, 2 bp commission, 2%
+  threshold, one-step queue.
+- L4: the unchanged EXP-008B task and broker.
+
+Each level has a no-signal control, where the indicator comes from an independent regime
+path. L1 to L3 use a self-financing broker that shrinks buys to keep cash non-negative and
+enforces buy-and-hold by refusing trades after the first purchase. The L4 broker lets cash
+go negative (to -3.0% under equal rebalancing), which is documented, not changed. The
+pre-training checks passed: timing, no future information, asset-major indexing through
+the encoder, cash, buy-and-hold, disjoint paths, and references beating every static
+benchmark on each signal task.
+
+Levels mean log wealth (signal / nosignal, 10 paths):
+
+| Level | Reference | Best static | Static policy |
+|---|---|---|---|
+| L1 | 1.917 / .670 | .665 | buy-hold |
+| L2 | 1.857 / .665 | .664 | buy-hold |
+| L3 | 1.808 / .656 | .728 | buy-hold |
+| L4 | .754 / .100 | .295 | buy-hold |
+
+**Runs.** SAC and TD3-logit (AgentConfig.td3("logit"), lambda = 0), seeds 0 to 2, signal
+and no-signal, 5000 interactions in episodes of 1000. The L4 TD3 runs reuse EXP-008B
+configuration A. Their untrained actors are checked against this build, and they are
+re-evaluated with this module in both modes. That is 42 new runs at no more than five
+workers.
+
+**Learning criteria per level, algorithm and evaluation mode** (deterministic: Dirichlet
+mean or clean softmax; stochastic: one seeded draw per close). Per seed, on the signal task:
+- U = trained minus matched untrained log wealth;
+- S = trained minus the best static benchmark (equal rebalance, buy-and-hold, random);
+- R = response, the weight on an asset while it is the established opportunity minus its
+  weight in calm periods;
+- Rc = the same on that seed's no-signal control;
+- capture = S / (reference - best static).
+
+A level passes if all of these hold in at least two seeds: U > 0, S > 0, R >= .15,
+R - Rc >= .10 and capture >= .25. Also, the seed means of U and S must be positive. An
+algorithm learns a level if either evaluation mode passes. Deterministic is primary for
+TD3, and SAC is not required to reach a deterministic optimum. **L1 and L2 are the mandatory
+SAC implementation-learning gates.**
+
+**Single longer budget.** At L1, L2 or L3, if SAC or TD3 fails at 5000 interactions, both run
+20000 interactions on the same seeds. The purpose is to separate slow learning from failure.
+Algorithms are compared only at equal budgets. L4 is not extended.
+
+**Historical runs (only if SAC passes L1 and L2).** The EXP-007/008 development protocol is
+unchanged: the frozen snapshot, holdings-aware state, 7-close window, ten assets, 1% quoted
+spread, 2 bp commission, 2% threshold, one-step queue, self-financing broker, training-only
+preprocessing and reward scale .01570270184966107. Pinned CPU, one thread, seeds 0 to 2,
+5000 interactions, actor snapshots every 1000 and frozen 503-session validations at 0 and
+1000 to 5000. Primary evaluation is the deterministic mean, and secondary is seeded
+sampling (one stream per seed). Comparisons, paired by seed:
+- EXP-007 DDPG (A), TD3-logit (D) and TD3-projection (E);
+- EXP-008 regularised DDPG and TD3-logit, and EXP-008B C to F (as recorded);
+- untrained actors, equal rebalance, buy-and-hold, random and the ten single-asset
+  references.
+
+No test split, lower-cost scenario or coefficient search. If L3 or L4 fails, any historical
+run is reported as a bounded pilot, not as evidence of a financial learner.
+
+**Hypotheses** (stated before any SAC outcome).
+- H1: SAC passes L1 and L2.
+- H2: TD3-logit passes L1 and L2.
+- H3: Both degrade from L2 to L4. Neither passes L4 (TD3 failed it in EXP-008B).
+- H4 (Andre and Coqueret): SAC's historical mean policy stays near 1/N (mean effective
+  assets > 8, near-equal flags in at least two seeds).
+- H5: SAC's stochastic evaluation earns less than its mean, by roughly the execution cost of
+  the noise.
+- H6: SAC does not improve critic action discrimination relative to TD3-logit.
+
+**Diagnostics.** Entropy (sampled and analytic), temperature, kappa, sampled-minus-mean
+displacement, exploration surviving the threshold, replay action coverage, concentration
+and effective assets, streaks, actor entropy and Q terms, critic disagreement, critic
+action discrimination (for historical runs, the EXP-008 probe on the common TD3-logit
+path), and signal responses.
+- Soft return references (net discounted return plus discounted policy entropy bonuses)
+  are reported separately from net returns.
+- Financial gains are attributed using signal response, execution cost, effective assets,
+  static-copy flags and the gap between stochastic and mean evaluation.
+
+### EXP-009 findings (pending independent review)
+
+Full report: `experiments/results/EXP-009/README.md`. Incidents and deviations:
+`checks.txt`. No criterion changed after outcomes were seen.
+
+* **Screening (5000 interactions).** SAC failed every level, including the mandatory L1 and
+  L2. TD3-logit passed only L2. With costs (L3 and L4) both lost 1.6-2.0 log wealth against
+  their untrained actors. SAC's critic preferred the opportunity over every other asset in
+  21-30% of opportunity states, which is chance level.
+* **Predefined longer budget (20,000 interactions, L1-L3).** SAC passed L1, L2 and L3 in 3/3
+  seeds and both modes, capturing 91%, 92% and 77% of the reference increment. Its critic
+  discrimination reached 70%, 86% and 99%. TD3-logit passed L1 and L2 (3/3) and L3 (2/3,
+  mean capture .06, one seed at -.44 log wealth). On L3, SAC's turnover was 27 against
+  TD3's 113.
+* **Historical pilot (5000 interactions, authorised by the L1 and L2 passes, but at a budget
+  the levels show to be insufficient).** SAC's mean final log wealth was -2.61 (TD3-logit
+  -2.61, DDPG -2.48, untrained +.089, equal +.088), and its turnover was 505. Held-out
+  critic ranking was .42 online and .36 fixed. SAC held 4.6 effective assets with no
+  saturation, and showed no static copying and no pull to 1/N (H4 rejected). It is not a
+  financial learner.
+* **Decision.** Keep SAC (scripts/SAC.py) and the Dirichlet actor (scripts/dirichlet.py) as
+  the stochastic-policy baseline, with the actor reused for PPO. Defaults are unchanged
+  (turnover_lambda = concentration_lambda = 0). No 5000-interaction historical result is to
+  be presented as adaptive financial learning. Longer historical budgets need a separate,
+  protocol-first authorisation, at equal budgets across algorithms.
+* The protocol hash (8de64d18...) covers the text from "## EXP-009" up to this findings
+  heading.
+
+### EXP-009 review outcome (20 December 2026)
+
+* **Review.** EXP-009 was independently reviewed and accepted. The archive SHA-256
+  10db2143a1548a4349115ca7f08118ba2c3eb174ed2af762a88f5730c3fafcc5 matched, and all 46
+  internal checksums matched. The reviewer did not re-execute the tests or the private runs.
+* **Pre-commit check.** The working tree, the tracked patch and all 613 private hashes
+  matched the archive exactly.
+* **Qualifications.** These were added as a dated section at the top of
+  `results/EXP-009/README.md`, with no numerical, gate or decision change:
+  * the 5000-interaction historical budget is potentially, not provably, insufficient;
+  * critic discrimination and adaptive learning coincide, but causation is unproven;
+  * a small entropy-loss magnitude is not a small entropy gradient;
+  * entropy contributions along future trajectories can differ between candidate actions;
+  * the L1 and L2 no-signal controls retain return information;
+  * L3 changes several properties relative to L2;
+  * the L4 broker permits negative cash;
+  * internal PyTorch Dirichlet APIs pin the torch version.
+* **Next.** Longer historical training is authorised as EXP-009B, before PPO.

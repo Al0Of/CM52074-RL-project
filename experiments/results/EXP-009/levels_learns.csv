@@ -1,0 +1,15 @@
+algorithm,level,budget,learns
+sac,1,5000,False
+sac,1,20000,True
+sac,2,5000,False
+sac,2,20000,True
+sac,3,5000,False
+sac,3,20000,True
+sac,4,5000,False
+td3,1,5000,False
+td3,1,20000,True
+td3,2,5000,True
+td3,2,20000,True
+td3,3,5000,False
+td3,3,20000,True
+td3,4,5000,False
