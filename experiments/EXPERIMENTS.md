@@ -987,3 +987,160 @@ Full report: `experiments/results/EXP-009/README.md`. Incidents and deviations:
   * the L4 broker permits negative cash;
   * internal PyTorch Dirichlet APIs pin the torch version.
 * **Next.** Longer historical training is authorised as EXP-009B, before PPO.
+
+## EXP-009B | Phase 11 protocol fixed before training (base 167d87b)
+
+**Question.** Does a longer historical training budget (20,000 interactions, against 5000)
+improve critic action discrimination and economic performance, for corrected DDPG,
+TD3-logit and Dirichlet SAC? Does SAC learn the noisy generated task (L4) under a
+self-financing broker?
+
+**Configurations (historical).** Seeds 0, 1 and 2, exactly 20,000 interactions each, started
+from initialisation:
+* A: corrected DDPG (`AgentConfig.ddpg`, as EXP-007 A);
+* B: TD3-logit (`AgentConfig.td3("logit")`, as EXP-007 D);
+* C: SAC with the validated Dirichlet actor (`sac009.config`).
+
+Everything else is the EXP-007/008/009 protocol:
+* the same snapshot, chronological splits, holdings-aware state and encoder;
+* 1% quoted spread, 2 bp commission, 2% threshold, one-step queue, self-financing broker;
+* reward scale .01570270184966107 and clip 2;
+* exploration, learning rates, update schedules, replay 10,000, batch 64, gamma .99 and tau
+  .005;
+* the SAC calibration;
+* turnover_lambda = concentration_lambda = 0;
+* pinned CPU dependencies and one thread.
+
+Snapshots are saved every 500 interactions, which changes no learning computation. Runners:
+`experiments/exp009b.py` (training through `financial.run` and `sac009.train`, unchanged)
+and `experiments/levels009b.py`.
+
+**Replication before interpretation.** The first 5000 logged interactions of each 20,000 run
+must equal the corresponding 5000-interaction reference (EXP-005 B, EXP-007 D, EXP-009 S),
+as must the snapshots at 1000-5000. Any mismatch is investigated and documented before
+budget effects are interpreted.
+
+**Evaluation checkpoints.** Each frozen policy is evaluated on the full development
+validation period (489 actionable closes) at 0, 1000, 2000, 3000, 4000, 5000, 7500, 10000,
+12500, 15000, 17500 and 20000 interactions. For SAC, the primary evaluation is the
+deterministic Dirichlet mean, and the secondary one is a reproducibly sampled policy (seed
+8,000,000 + 1000·seed + step). Frozen deterministic policies at 0, 5000, 10000 and 20000 are
+also run once through the training period (1,494 decisions), separately from the
+exploratory training returns. Benchmarks on both periods are the matched untrained actor,
+equal rebalancing, genuine equal buy-and-hold, and seeded random allocation (seeds 0, 1
+and 2). The decision checkpoint is 20,000, fixed. Intermediate checkpoints are learning
+curves, not candidates for selection. The test split is never constructed.
+
+**Generated extension (L4SF).** This is Level 4's unchanged market (synth008b generator,
+opportunity process, volatility, indicator noise, one-step queue, spread, threshold,
+training and evaluation path seeds), with only the affordability mechanism replaced by the
+self-financing generated broker of Levels 1-3. The original L4 and its results are
+unchanged. Benchmarks recomputed before training (`l4sf_benchmarks.csv`): reference .748,
+buy-and-hold .293, equal rebalancing .285, random -1.942 (signal task, 10 paths). Runs:
+SAC and TD3-logit, seeds 0, 1 and 2, signal and indicator-ablated tasks, 20,000
+interactions (12 runs). The ablated control keeps return information and is not called
+information-free. Evaluation and learning gates are unchanged from EXP-009: a seed passes
+when U > 0, S > 0, R >= .15, R - Rc >= .10 and capture >= .25; a level is learned when at
+least 2 seeds pass and mean U > 0 and mean S > 0, in either mode.
+
+**Critic diagnostics** (`experiments/probe009b.py`, at 5000, 10000 and 20000):
+* held-out candidate ranking on the common path at the 16 predetermined dates (the first
+  four reproduce EXP-008/009), with fixed and online continuations;
+* Q range and contrast error;
+* projected action-gradient cosine to the best realised candidate;
+* actor gradient contributions on the EXP-008 common replay batch (SAC entropy and Q
+  terms; Q only for DDPG and TD3);
+* replay coverage, exploration, saturation, and SAC temperature, kappa and entropy, from
+  the logs.
+
+For SAC these are economic-return ranking diagnostics, not soft-Q errors.
+
+**Hypotheses and decision rules** (per algorithm, deterministic evaluation unless stated):
+* H1, critic discrimination improves. The mean online ranking agreement over 16 dates at
+  20,000 exceeds that at 5000 by at least .05, and is higher in at least 2 of 3 seeds.
+* H2, coincident economic improvement. H1 holds, and validation log wealth at 20,000
+  exceeds that at 5000 in at least 2 seeds and in the mean. This is reported as
+  co-occurrence only.
+* H3, SAC keeps its diversification advantage. At 20,000, SAC's mean effective assets
+  exceed TD3-logit's in all 3 paired seeds, and its target saturation is lower in all 3.
+* H4, SAC is more cost-aware. At 20,000, SAC has lower turnover and lower execution loss
+  than both DDPG and TD3-logit in at least 2 paired seeds, and higher net log wealth than
+  both in at least 2 paired seeds and in the mean.
+* H5, possible overfitting. The training-period log wealth of the frozen policy rises from
+  5000 to 20,000 in at least 2 seeds, while validation log wealth does not rise in the mean.
+* H6, SAC learns L4SF at 20,000 under the EXP-009 gates. TD3-logit is reported alongside at
+  the same budget.
+
+**Candidate for confirmation (meaningful historical improvement).** A configuration
+qualifies only if, at 20,000 in deterministic evaluation, its validation log wealth exceeds
+its matched untrained actor and both equal rebalancing and buy-and-hold, in at least 2
+seeds and in the mean. Improvement over the 5000-interaction results alone is not
+sufficient. The EXP-008 concentration and saturation safeguards are reported as diagnostics.
+A qualifying configuration is recommended for a separate confirmation on additional seeds.
+No result is a generalisation claim: the validation period has been used repeatedly.
+
+**Further metrics.**
+* cumulative return, Sharpe ratio and maximum drawdown;
+* learning-curve area over 0-5000 and 0-20,000 (trapezoid over checkpoints, divided by
+  the budget);
+* the first checkpoint beating the untrained actor and the best static benchmark;
+* turnover and execution loss;
+* effective assets, maximum weight and concentration streaks;
+* exploration and saturation;
+* responsiveness;
+* wall-clock seconds and update counts.
+
+Reporting covers per-seed values, paired differences, means, and minimum and maximum, with
+no significance claims (three seeds, one market history). Repeated passes over the
+1,494-decision training history are not new market observations.
+
+**Budget and limits.**
+* At most 3 concurrent workers.
+* No budget beyond 20,000, even if performance is still improving.
+* No hyperparameter tuning.
+* No new data, algorithms or test-set access, and no pushes.
+* After EXP-009B, PPO comes next, with no further SAC or TD3 tuning.
+
+**Literature.** `results/EXP-009B/LITERATURE.md`. Kruthof and Müller (2025) were read from
+the abstract only, because the full text was inaccessible.
+
+### EXP-009B findings (pending independent review)
+
+Full report: `experiments/results/EXP-009B/README.md`. Incidents and deviations:
+`checks.txt`. No criterion changed after outcomes were seen. All nine runs reproduce their
+5000-interaction references exactly.
+
+* **Historical, 20,000 interactions.** Mean final validation log wealth was SAC -2.50,
+  DDPG -1.63 and TD3-logit +.12. The untrained actor scored +.089, equal rebalancing +.088
+  and buy-and-hold +.079.
+* **Hypotheses.** H1 rejected for all three: held-out ranking agreement stayed at chance
+  (.44-.55) while Q ranges widened. H2 rejected. H3 supported: SAC held 4.0 effective
+  assets with no saturation. H4 rejected: SAC traded the most. H5 rejected: the frozen
+  policies also lost against the untrained actor on the training period. H6 rejected: no
+  seed of SAC or TD3-logit learned the self-financing L4 variant.
+* **Predefined candidate rule.** TD3-logit formally qualifies (2/3 seeds above the
+  untrained actor, equal rebalancing and buy-and-hold; mean .123). Every seed, however,
+  holds one asset for 487-488 of 489 closes (99.7% saturated), and its wealth equals that
+  asset's fixed buy-and-hold within .007. The asset differs by seed (2, 8 and 3). The
+  policy fails both EXP-008 safeguards. This is static copying, not adaptive learning.
+* **Recommendation.** Do not run a confirmation as evidence of learning. Proceed to PPO,
+  with no further SAC or TD3 tuning. Running the confirmation the rule permits is left to
+  the project.
+* The protocol hash (de79c684...) covers the text from "## EXP-009B" up to this findings
+  heading.
+
+### EXP-009B review outcome and closure (20 December 2026)
+
+* **Review.** EXP-009B was independently reviewed and accepted (archive SHA-256
+  edd497fde4388ae14accfe089398f6520c0792b915c2a26bbcad8c9102a1a978, with 43/43 internal
+  checksums). Before the commit, the working tree, the tracked patch and all private and
+  interrupted-run hashes matched the archive exactly.
+* **Decision: no confirmation of the 20,000-interaction TD3-logit configuration.** The
+  predefined candidate rule was satisfied. The policy failed the concentration and
+  saturation safeguards, however, and reproduced static single-asset buy-and-hold. The rule
+  is not changed retrospectively.
+* **Qualifications** (added to the EXP-009B README):
+  * H5 not being supported does not prove overfitting is absent.
+  * The uniformly averaged single-asset benchmark is not necessarily the expected return
+    of TD3's asset-selection process.
+* **Next.** EXP-010: simplex PPO.

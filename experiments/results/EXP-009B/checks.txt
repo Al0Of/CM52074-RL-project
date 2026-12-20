@@ -1,0 +1,40 @@
+EXP-009B checks, deviations and incidents (20 December 2026)
+
+Repository
+- git fetch: origin/main is still f296f36, with no new teammate commits. No teammate file was modified.
+- EXP-009 was verified against its review archive: the SHA-256 10db2143... matched, along with 46/46 internal checksums, the working tree, the tracked patch and 613/613 private hashes.
+- EXP-009 was committed locally as 167d87b, with the eight post-review qualifications added as a dated README addendum. No numbers or gates changed. Nothing was pushed.
+- EXP-009B modifies no tracked file except experiments/EXPERIMENTS.md. exp009b.verify checks that all shared code (Env2, holdings, TD3, SAC, dirichlet, financial, execution, checkpoints, exp007/008, sac009, levels009, synth008b, lock file) is unchanged since 167d87b.
+
+Protocol timing
+- The protocol section and five files (exp009b.py, levels009b.py, probe009b.py, LITERATURE.md, l4sf_benchmarks.csv) were hashed at 2026-12-20T08:49:54Z, before any EXP-009B training. All hashes still match after the runs.
+- Written after the hash, for analysis and packaging only: report009b.py, review009b.py, tests/test_exp009b.py, README.md, METHODS.md, REPRODUCE.md and this file.
+- No criterion, checkpoint, budget, setting or benchmark changed after outcomes were seen.
+- The decision section reports the predefined candidate rule as it stands (TD3-logit formally qualifies), alongside the safeguard and static-copy evidence the protocol requires.
+
+Pre-training verification
+- exp009b.verify (and through it sac009.verify, exp008b.verify and exp008.verify) passed: pins, CPU, one thread, data identity, reward scale, broker settings, EXP-007/008 controls, SAC calibration, SAC and TD3 initial alignment, and the three reference protocols (configs reconstructed equal; the older runs predate the zero-default penalty fields).
+- Training-period evaluation smoke test: frozen TD3 and SAC policies and the benchmarks run 1,494 decisions to the end of the data.
+- Critic probe smoke test, on the existing 5000-interaction snapshots: the first four dates reproduce the published EXP-009 rankings exactly for SAC (.350 / .425 / .0078) and TD3-logit (.475 / .425 / .0315).
+- L4SF verify: market arrays identical to Level 4; execution identical whenever targets are affordable; minimum cash >= 0; buy-and-hold trades once; the reference (.748) beats every static benchmark (best .293).
+
+Replication (replication.csv)
+- All nine 20,000-interaction runs equal their 5000-interaction references: the first 5000 logged rows (step, episode, date, reward, target, value, losses, updates and, where present, temperature, kappa and exploration), and the actor and critic parameters at 1000, 2000, 3000, 4000 and 5000.
+
+Incidents (memory)
+1. The first batch (3 workers, started 08:50Z) was stopped by Claude Code for low system memory at 09:26Z, while another application (Edge) was using about 5.8 GB.
+   - Completed and kept: SAC seeds 0-2 (20,000 interactions), 72 validation evaluations and 12 training-period evaluations.
+   - Partial: TD3-logit seeds 0-2, at 5,321, 5,198 and 5,100 interactions. They were moved unread to ../CM52074-EXP009B-interrupted/train.
+2. Restarted with 2 workers at 09:26Z. All remaining runs completed (historical exit 0, replication exit 0, L4SF exit 0).
+- Interrupted TD3-logit prefixes: every logged line (5,321, 5,198 and 5,100) and every snapshot (10 per seed) equal the reruns.
+- Wall-clock times in compute.csv are with 2 or 3 concurrent workers, so they are not comparable with single-run timings.
+
+Analysis fixes after outcomes (no effect on runs)
+- report009b: the buy-and-hold benchmark logs no target after entry, so submitted-target metrics are skipped for benchmark rows without targets.
+- report009b: tradingenv (imported through Env2) attaches a level method to pandas NDFrame, which shadows the "level" column read by the unchanged report009.gates. It is hidden while gates run. The gate definitions are unchanged.
+- report009b: figure label placement only.
+
+Regression
+- See below.
+- Full suite, tests/ with no deselection or skips: 239 passed, 289 warnings, in 899 s (20 December, after all runs). This is 228 earlier tests plus the 11 EXP-009B tests.
+- All 289 warnings are pandas deprecation notices (Pandas4Warning, Series.dropna inplace) raised inside the third-party tradingenv 0.1.3, under the pinned pandas 3.1.2 (installed 17 December, unchanged). No test failed, was skipped or was deselected.

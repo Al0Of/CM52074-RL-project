@@ -1,0 +1,10 @@
+algorithm,seed,rows,keys,first_mismatch,identical_rows,identical_snapshots
+DDPG,0,5000,step;episode;date;reward;target;value_before;critic_loss;actor_loss;updates;exploration_l1,-1,True,True
+DDPG,1,5000,step;episode;date;reward;target;value_before;critic_loss;actor_loss;updates;exploration_l1,-1,True,True
+DDPG,2,5000,step;episode;date;reward;target;value_before;critic_loss;actor_loss;updates;exploration_l1,-1,True,True
+TD3-logit,0,5000,step;episode;date;reward;target;value_before;critic_loss;actor_loss;updates;exploration_l1,-1,True,True
+TD3-logit,1,5000,step;episode;date;reward;target;value_before;critic_loss;actor_loss;updates;exploration_l1,-1,True,True
+TD3-logit,2,5000,step;episode;date;reward;target;value_before;critic_loss;actor_loss;updates;exploration_l1,-1,True,True
+SAC,0,5000,step;episode;date;reward;target;value_before;critic_loss;actor_loss;updates;temperature;policy_kappa;exploration_l1,-1,True,True
+SAC,1,5000,step;episode;date;reward;target;value_before;critic_loss;actor_loss;updates;temperature;policy_kappa;exploration_l1,-1,True,True
+SAC,2,5000,step;episode;date;reward;target;value_before;critic_loss;actor_loss;updates;temperature;policy_kappa;exploration_l1,-1,True,True

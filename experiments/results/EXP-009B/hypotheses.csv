@@ -1,0 +1,14 @@
+hypothesis,algorithm,supported,rank_5000,rank_20000,seeds_up,lw_change_mean,train_change_mean,train_seeds_up,validation_change_mean,seeds_more_effective,seeds_less_saturated,seeds_cheaper,seeds_richer,seeds_passing
+H1,DDPG,False,0.5197916666666668,0.5445601851851852,2.0,,,,,,,,,
+H2,DDPG,False,,,3.0,0.8497311558492818,,,,,,,,
+H5,DDPG,False,,,,,1.3458900609682904,2.0,0.8497311558492818,,,,,
+H1,TD3-logit,False,0.5145833333333333,0.5,1.0,,,,,,,,,
+H2,TD3-logit,False,,,3.0,2.732837457111053,,,,,,,,
+H5,TD3-logit,False,,,,,7.6771217861545535,3.0,2.732837457111053,,,,,
+H1,SAC,False,0.48124999999999996,0.43645833333333334,1.0,,,,,,,,,
+H2,SAC,False,,,2.0,0.10417054656709768,,,,,,,,
+H5,SAC,False,,,,,-0.8615607955059824,2.0,0.10417054656709768,,,,,
+H3,SAC,True,,,,,,,,3.0,3.0,,,
+H4,SAC,False,,,,,,,,,,0.0,0.0,
+H6,sac,False,,,,,,,,,,,,0.0
+H6 (TD3 reference),td3,False,,,,,,,,,,,,0.0

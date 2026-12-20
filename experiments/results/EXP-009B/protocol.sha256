@@ -1,0 +1,7 @@
+EXP-009B protocol fixed 2026-12-20T08:49:54Z, before any EXP-009B training (base 167d87b)
+de79c684d885ee9fc1a57092a919de5fee34cff1ea224be0c837493dadfa7210  EXPERIMENTS.md from '## EXP-009B' up to '\n### EXP-009B findings' (CR removed)
+f615ea0dc5220fef36b696f4a06e91f283534d2be8c8587c8aa9e435901b882c *experiments/exp009b.py
+d1e701ccebce8900729f65e2a505a54427646b9199086c07b037fa45654b5704 *experiments/levels009b.py
+438c2d6d0a5cff61d44e3e7c8e859e91cbb5aabb14e3550b47ea598d6b31b2e7 *experiments/probe009b.py
+1bedee1182b650a65d6dbe2519dab32f1dc990ee866fa54478e4e2934a487054 *experiments/results/EXP-009B/LITERATURE.md
+7be03bdb6ba810c0bad03836e24bd543d221806b6a88b49fb5a56ce36f9724ec *experiments/results/EXP-009B/l4sf_benchmarks.csv
