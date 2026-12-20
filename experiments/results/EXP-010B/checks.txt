@@ -1,0 +1,35 @@
+EXP-010B checks, deviations and incidents (20 December 2026)
+
+Repository
+- git fetch before implementation: origin/main is still f296f36, with no new teammate commits. No teammate file was modified, and no pushes were made.
+- EXP-010B adds new files only (experiments/exp010b.py, report010b.py, review010b.py, tests/test_exp010b.py, results/EXP-010B/). It changes experiments/EXPERIMENTS.md and experiments/AREA3.md. scripts/PPO.py and all EXP-010 code are unchanged: the initial concentration and the gradient limit are existing PPOConfig fields.
+- The base is commit f95afa0 plus the uncommitted EXP-010 overlay, archived first as EXP-010-independent-review.zip (SHA-256 693b6ba6...).
+
+Concentration convention
+- scripts/dirichlet.py: alpha = kappa * m(s), where kappa is the total concentration (sum of alpha).
+- EXP-010 used reference_kappa(4) = 100*4 - 1 = 399 (computed as 398.99999999999994, stored as 399.00012 through the float32 sigmoid parameterisation). A and C use exactly this (kappa_init None). B and D use kappa_init = 40.0 (stored 40.0).
+- kappa_init sets one deterministic parameter and draws no random numbers, so for a given seed all four configurations start from identical base-actor and value networks and the same initial mean (tested).
+- PPOConfig.max_grad_norm applies to both the actor and the value network, so C and D also raise the value network's limit. This is stated in the protocol.
+
+Protocol timing
+- The protocol section and three files (exp010b.py, report010b.py, test_exp010b.py) were hashed at 2026-12-20T20:32:58Z, before any EXP-010B run. The protocol section and exp010b.py and test_exp010b.py still match.
+- Deviation: report010b.py was changed after the runs. Its learning-curve function looked up the buy-and-hold benchmark as "buy_and_hold", but the benchmark file names it "buy_hold". The fix uses report009.STATIC, the same constant the gates use. It affects only the capture column of curves.csv and the figure; gates, decisions, contrasts and hypotheses come from the unchanged gate code. New hash: efecc276...
+- Written after the runs, for reporting and packaging only: review010b.py, README.md, REPRODUCE.md and this file.
+- No configuration, setting, gate, budget or decision rule changed after outcomes were seen.
+- A smoke test before the hash ran configuration B for 2,000 interactions (scratchpad, deleted) to exercise the evaluation path. Its outcome informed no decision.
+
+Tests
+- tests/test_exp010b.py (6 tests, written before the hash):
+  - configurations differ from EXP-010 only in kappa_init and max_grad_norm; A equals the EXP-010 config;
+  - the total-concentration convention holds (alpha sums to kappa), with identical initial networks and mean;
+  - the instrumented runner trains bit-identically to an uninstrumented loop (A and D, 1,500 interactions; actor, value and rewards);
+  - clipped gradient norms are within the limit; the update-norm meter equals the actual parameter change;
+  - the executing-regime alignment respects the delay and episode boundaries.
+- Full suite before the runs (20:17-20:32Z): 266 passed, none skipped or deselected (see EXP-010 checks.txt).
+- Focused suite after the runs: tests/test_exp010b.py, test_exp010.py and test_exp009.py, 62 passed, 1 warning (the existing scripts/SAC.py temperature UserWarning). Output: ../CM52074-EXP010B/regression_focused.txt.
+
+Runs
+- Stage 1: 24 Level 1 runs, 2 workers, 20:33-21:13Z, exit 0, no memory incident. Training plus learning-curve evaluation took 137-143 s per run.
+- Reuse check (reuse_A.csv): all six A runs equal the EXP-010 Level 1 runs exactly in the training log, every evaluation row and the final actor parameters.
+- Stage 2 (Levels 2 and 3) did not run: no configuration learned Level 1 (l1_learns.csv all False), as the decision rule requires.
+- No historical run, no test data.

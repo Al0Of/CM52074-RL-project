@@ -1,0 +1,5 @@
+# EXP-010B protocol fixed 2026-12-20T20:32:58Z, before any EXP-010B run
+e09dfcf4f59ae1794f62208c3778fd38ed2882c21271063f5724283953f85091  EXPERIMENTS.md from '## EXP-010B' up to '\n### EXP-010B findings' (CR removed)
+322f4bff81dc5bf1d409c4f16fd855bb50dc6d23b843f15a3002bb4d69309804 *experiments/exp010b.py
+1048b1ec5ba6fa982c3db6722e2ff56262737c83a2bcac6c41aee983f2a5c3e7 *experiments/report010b.py
+c5c3d6d9c3aedc00775f0d253a73d30ef260b8047c2e17b389a75c6a241365ff *tests/test_exp010b.py

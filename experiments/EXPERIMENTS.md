@@ -1326,3 +1326,142 @@ criterion or setting changed after outcomes were seen.
   implementation gates and gets no historical runs. A bounded, separately pre-registered
   follow-up (EXP-010B) varies only the initial concentration and the gradient-norm limit.
 * **Protocol hash.** e922b020... covers the text from "## EXP-010" up to this findings heading.
+
+## EXP-010B | Bounded PPO follow-up, protocol fixed before training (base f95afa0 + EXP-010 overlay, archive 693b6ba6...)
+
+A separate follow-up, not a revision. EXP-010's hypotheses, gates and decision (PPO learned no
+generated level; no historical runs) stand unchanged. This is the final bounded PPO
+investigation. The protocol, runner (`experiments/exp010b.py`), analysis
+(`experiments/report010b.py`) and tests (`tests/test_exp010b.py`) are hashed in
+`results/EXP-010B/protocol.sha256` before any EXP-010B run.
+
+**Question.** EXP-010's known-answer check showed PPO moving the policy in the right direction,
+but slowly. Three explanations are open hypotheses, not established causes:
+- **Initial Dirichlet concentration.** At κ = 399, sampled weights sit within about .02 of the
+  mean, so each sample carries little information about which direction improves reward.
+- **Gradient-norm clipping.** The .5 limit clipped nearly every actor minibatch after the fifth
+  update.
+- **The probability-ratio objective.** At high κ, a small change in the mean produces a large
+  probability ratio, so samples leave the ratio clip range quickly.
+
+**Clarifications that frame the design.**
+- PPO's ratio clipping is not a hard constraint on allocation change. The clipped surrogate
+  removes the incentive to push a sample's ratio further outside [1 − ε, 1 + ε]. It bounds no
+  parameter step, and the policy can move further than the clip range implies, through
+  several epochs, minibatches and samples whose ratios are still inside.
+- Gradient clipping does not reduce Adam's parameter updates in proportion. Clipping rescales
+  the whole gradient before the step. Adam divides by a running root-mean-square of past
+  gradients, so a consistent rescaling largely cancels; what changes is the relative weight
+  of minibatches and the moment estimates. The actual parameter-update norms are therefore
+  measured directly.
+- Advantage normalisation may explain why a 16× larger reward did not speed learning in the
+  known-answer check. Advantages are standardised within each minibatch, so a constant reward
+  scale cancels in the policy loss.
+- Equal interaction budgets do not imply equal optimisation budgets. PPO takes 1,600 actor
+  minibatch steps in 20,000 interactions (0.08 per interaction); TD3 and SAC take about one
+  per interaction.
+
+**Concentration convention (verified).** `scripts/dirichlet.py` parameterises α = κ·m(s), where κ
+is the total concentration Σα and m is the mean allocation. EXP-010 used κ = 100N − 1 = 399
+for N = 4, the "400" below. κ is one learnable parameter; changing its initial value draws no
+random numbers, so for a given seed every configuration starts from identical actor and value
+networks and the same initial mean allocation. At equal weights the per-asset sampled SD is
+√(m(1 − m)/(κ + 1)): .022 at κ = 399 and .068 at κ = 40.
+
+**Configurations** (everything else is EXP-010 exactly: γ .99, λ .95, ε .2, rollout 500, 4 epochs,
+minibatch 50, actor lr 3e-4, value lr 1e-3, entropy coefficient 0, κ bounds [4, 1e5], mean
+floor 1e-3, advantage normalisation; the gradient limit applies to both networks, as in
+EXP-010):
+
+| Config | Initial κ | Gradient-norm limit |
+|---|---|---|
+| A | 399 (EXP-010) | .5 |
+| B | 40 | .5 |
+| C | 399 | 5 |
+| D | 40 | 5 |
+
+**Stage 1 (Level 1).**
+- Signal and indicator-ablated tasks, seeds 0-2, 20,000 interactions: 24 runs, at most two
+  workers.
+- A is rerun with the EXP-010B instrumentation, and its training log, evaluations and final
+  actor must equal the EXP-010 Level 1 runs exactly (`reuse_A.csv`). This is the reuse
+  check: if A differs, the cause is investigated before any comparison.
+- Evaluation as EXP-010: untrained, 5,000 and 20,000 actors, deterministic and stochastic, on
+  the EXP-009 paths and benchmarks. Learning curve: deterministic evaluation every 2,500
+  interactions.
+
+**Gates (unchanged, EXP-009).** A seed passes when U > 0, S > 0, R >= .15, R − Rc >= .10 and
+capture >= .25. A configuration learns a level when at least 2 seeds pass and the mean U and
+S are positive, in either evaluation mode. Stage 1 uses the 20,000 budget.
+
+**Decision rules.**
+- No configuration learns Level 1: close PPO without further tuning.
+- One or more configurations learn Level 1: each of them is run on Level 2 and Level 3
+  (signal and control, seeds 0-2, 20,000) under the same gates (stage 2).
+- No historical training in this task, whatever the outcome. The report states whether
+  EXP-010's implementation gate (learning L1 or L2) would now be met; historical training
+  would need separate authorisation.
+- A is EXP-010's configuration, so its stage-1 result is EXP-010's. Reaching the gates with
+  B, C or D shows sensitivity to these settings; it does not revise EXP-010.
+
+**Hypotheses** (Level 1 signal, deterministic, 20,000, paired by seed; none assumed true):
+- **H1 (concentration).** Lowering the initial κ raises the signal response R: B > A and D > C
+  in at least 2 of 3 seeds each. Rejected if lower in at least 2 of 3 seeds in both pairs;
+  mixed otherwise.
+- **H2 (gradient limit).** Raising the limit raises R: C > A and D > B, with the same rule.
+- **H3 (does clipping reduce actual updates?).** The mean per-step actor parameter-update norm
+  under limit 5, divided by its value under limit .5 (C/A, D/B, per seed), is called
+  *proportional* if the mean ratio is at least 5 (half the 10× limit ratio), *less than
+  proportional* if between 1 and 5, and *none* if at most 1.
+- **H4 (exploration and advantage quality).** Descriptive: sampled weight SD around the mean,
+  and the correlation between the GAE advantage and the sampled deviation of the opportunity
+  asset's weight from its mean (the component the policy gradient uses), by configuration.
+
+**Recorded per update** (`updates.csv`):
+- opportunity-asset mean weight and its change;
+- mean allocation change (half-L1, same rollout states, before and after the update);
+- sampled allocation SD, empirical and analytic;
+- entropy and κ;
+- ratio clip fraction, approximate KL (during and after);
+- raw gradient norm before clipping, the clipped norm passed to Adam, and the share clipped;
+- actual actor parameter-update norm per Adam step, total actor displacement per update and
+  the κ parameter's movement;
+- advantage statistics, advantage–deviation and advantage–excess correlations, and value
+  explained variance.
+
+Learning curves of R and capture every 2,500 interactions.
+
+**Reporting.** All seeds, paired contrasts and curves. Three seeds and one generated task do not
+establish general claims. Cross-configuration differences identify sensitivity, not a single
+causal mechanism.
+
+### EXP-010B findings (pending independent review)
+
+Full report: `experiments/results/EXP-010B/README.md`; deviations and tests: `checks.txt`.
+
+* **Reuse.** Configuration A, rerun with the instrumentation, equals the EXP-010 Level 1 runs
+  exactly (steps, evaluations, final actors).
+* **Level 1 (20,000, deterministic).** No configuration learned Level 1 (0 of 3 seeds passing in
+  every configuration and mode), so Levels 2 and 3 were not run.
+
+  | Config | κ | Limit | Gain over untrained (U) | vs best static (S) | Signal response (R) | Capture |
+  |---|---|---|---|---|---|---|
+  | A | 399 | .5 | +.004 | −.066 | .004 | −.052 |
+  | B | 40 | .5 | +.106 | +.036 | .049 | .029 |
+  | C | 399 | 5 | +.011 | −.059 | .007 | −.047 |
+  | D | 40 | 5 | +.061 | −.009 | .033 | −.007 |
+
+  The gates are R >= .15 and capture >= .25.
+* **H1 supported.** A lower initial κ raised R in 6 of 6 paired seeds (B−A mean +.046, D−C
+  +.026).
+* **H2 mixed.** Raising the limit: C−A +.004 (2/3 seeds), D−B −.016 (1/3).
+* **H3 less than proportional.** A tenfold limit cut the clipped share from 97% to 11%, but the
+  actor's actual per-step parameter update grew only 1.20–1.29 times, because Adam's
+  normalisation absorbs the rescaling.
+* **H4 (descriptive).** At κ = 40 the sampled SD was .066 against .021, and the advantage–deviation
+  correlation was +.037 against +.006.
+* **Decision.** Close PPO without further tuning, as the protocol requires. Exploration (initial
+  κ), not gradient clipping, was the main limit, but no tested setting approached the gates.
+  EXP-010's decision is unchanged. No historical PPO.
+* **Deviation.** report010b.py was fixed after the runs (a benchmark name in the curve function
+  only). The protocol section and the other hashed files are unchanged.

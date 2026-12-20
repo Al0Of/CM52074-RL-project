@@ -46,6 +46,8 @@ broker is realistic:
 3. **Learning is possible on clean generated markets.** SAC and TD3 learned to follow a
    strong, observable signal after about 20,000 interactions (EXP-009), but not on the noisy
    generated task.
+   PPO did not learn even the easiest level (EXP-010). Wider initial exploration helped, but
+   not enough (EXP-010B).
 4. **More passes over the same history do not add information.** Twenty thousand
    interactions are 13 passes over 1,494 days (EXP-009B).
 
@@ -359,6 +361,39 @@ the initial concentration and the gradient limit on L1.
 
 Links: [report](results/EXP-010/README.md) · figures: [levels](results/EXP-010/levels.png),
 [PPO diagnostics](results/EXP-010/levels_ppo_diagnostics.png), [known answer](results/EXP-010/known_answer.png) ·
+commit: uncommitted, under independent review
+
+## EXP-010B: Bounded PPO follow-up (final PPO investigation)
+
+**Problem.** Was PPO's slow learning in EXP-010 caused by its small initial exploration, by
+gradient clipping, or by neither?
+
+**Motivation.** Before abandoning PPO, check whether its failure depends on two settings, and
+measure the actual optimisation rather than assume it.
+
+**Intervention.**
+- A 2×2 on Level 1: initial Dirichlet concentration κ 399 or 40, crossed with gradient-norm
+  limit .5 or 5. Everything else as EXP-010.
+- Three seeds, with signal and control tasks.
+- Configuration A reproduced EXP-010 exactly.
+
+**Main results.**
+- No configuration learned Level 1, so Levels 2 and 3 were not run.
+- Lowering κ to 40 helped in every paired seed. With limit .5 (B), the gain over untrained was
+  +.106 and B beat the best static benchmark in 2/3 seeds. But its signal response was only
+  .05 against the .15 gate, and it captured at most 6% of the reference increment.
+- A tenfold gradient limit cut clipping from 97% to 11% of minibatches, yet Adam's actual
+  parameter steps grew only 1.2–1.3 times, and learning did not improve.
+
+**What we learned.** Exploration, not gradient clipping, was PPO's main limit at these
+settings. Even with three times wider sampling, the advantage signal per sample stayed weak
+and 40 updates were far from enough. TD3 and SAC passed the same level at the same budget.
+
+**Next decision.** PPO is closed without further tuning. EXP-010's decision is unchanged. The
+Area 3 priority is now completing the coursework.
+
+Links: [report](results/EXP-010B/README.md) ·
+figure: [learning and mechanics](results/EXP-010B/l1_learning_and_mechanics.png) ·
 commit: uncommitted, under independent review
 
 ---

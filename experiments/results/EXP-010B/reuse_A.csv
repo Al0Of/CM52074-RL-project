@@ -1,0 +1,7 @@
+task,seed,steps_identical,evaluation_identical,actor_identical
+signal,0,True,True,True
+signal,1,True,True,True
+signal,2,True,True,True
+nosignal,0,True,True,True
+nosignal,1,True,True,True
+nosignal,2,True,True,True
