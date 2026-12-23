@@ -1,8 +1,8 @@
-Intro --------------
+Intro
 Trained DDPG, TD3, and SAC for 50 EPOCH, and tracked training/eval reward + exploration
 --------------------
 
-Hyperparameters -----
+Hyperparameters
 EPOCHS = 50
 SEED = 0
 MODEL = dict(channels=16, embedding_dim=32, hidden_dim=32,
@@ -19,7 +19,7 @@ TD3  = AgentConfig.td3(actor_lr=1e-4, critic_lr=1e-3, batch_size=BATCH_SIZE, gam
 SAC  = SACConfig(actor_lr=1e-4, critic_lr=1e-3, batch_size=BATCH_SIZE, seed=SEED, device=device)
 -----------------------
 
-Results ---------------
+Results
 <img width="1171" height="1091" alt="exploration" src="https://github.com/user-attachments/assets/26ac1208-5696-424d-8953-dc3c4b115620" />
 Sac clearly appears to explore the most. While DDPG and TD3 converge upon the same static result, SAC begins to converge in episodes (17-33), 
 then gets optimized to over-explore, never exploiting.  
