@@ -261,6 +261,7 @@ class Agent:
         self.actor_updates = 0
         self.target_updates = 0
         self.alpha = 1
+        self.div_term = 0.1
         self.exploration_eps = self.exploration_std
 
     # -- policy --------------------------------------------------------------
@@ -386,6 +387,14 @@ class Agent:
             penalty = concentration if penalty is None else penalty + concentration
         return penalty, terms
 
+    def average_pairwise_tv(self,probs):
+        M = probs.shape[0]
+        pairwise_l1 = torch.cdist(probs, probs, p=1)
+        pairwise_tv = 0.5 * pairwise_l1
+        i, j = torch.triu_indices(M, M, offset=1, device=probs.device)
+
+        return pairwise_tv[i, j].mean()
+
     def update_actor(self, states, *, metrics=None) -> float:
         self.critics.requires_grad_(False)  # actor loss must not update or accumulate critic gradients
         try:
@@ -394,7 +403,8 @@ class Agent:
             scores = self.actor(states)
             check_finite("actor scores", scores)
             weights = self.policy(scores)
-            actor_loss = -self.critics[0](states, weights).mean()  # critic 1 only
+            action_diversity = self.div_term * self.average_pairwise_tv(weights)
+            actor_loss = -self.critics[0](states, weights).mean() - action_diversity  # critic 1 only
             if self.actor_regularised:
                 penalty, terms = self.actor_penalty(weights, states[0])
                 if metrics is not None:
