@@ -260,6 +260,8 @@ class Agent:
         self.critic_updates = 0   # completed critic updates (skipped calls are not counted)
         self.actor_updates = 0
         self.target_updates = 0
+        self.alpha = 1
+        self.exploration_eps = self.exploration_std
 
     # -- policy --------------------------------------------------------------
     def policy(self, scores: torch.Tensor) -> torch.Tensor:
@@ -273,10 +275,14 @@ class Agent:
         with _eval_mode(self.actor):
             scores = self.actor(tensor_state).squeeze(0)
         check_finite("actor scores", scores)
-        if noise and self.exploration_std > 0:
-            scores = scores + self.exploration_std * torch.randn(
-                scores.shape, generator=self.noise_generator, device=self.device)
         action = self.policy(scores)
+        if noise and self.alpha > 0 and self.exploration_eps > 0:
+            # Dirichlet sample = normalised Gamma(alpha, 1) draws
+            alpha = torch.full_like(action, self.alpha)
+            gamma = torch._standard_gamma(alpha, generator=self.noise_generator)
+            gamma = gamma.clamp_min(torch.finfo(gamma.dtype).tiny)
+            dirichlet = gamma / gamma.sum(dim=-1, keepdim=True)
+            action = (1 - self.exploration_eps) * action + self.exploration_eps * dirichlet
         check_finite("action", action)
         return action.cpu().numpy()
 
@@ -481,3 +487,4 @@ def run_episode(env, agent: Agent, train: bool, max_steps: Optional[int] = None)
             break
         state = next_state
     return EpisodeResult(steps=steps, total_reward=total, ended_by=ended_by, transitions_stored=stored)
+
