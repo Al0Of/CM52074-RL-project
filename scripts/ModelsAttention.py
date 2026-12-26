@@ -20,16 +20,6 @@ class CrossStockAttention(nn.Module):
             batch_first=True,
         )
 
-        self.norm2 = nn.LayerNorm(embedding_dim)
-
-        self.ffn = nn.Sequential(
-            nn.Linear(embedding_dim, 2 * embedding_dim),
-            nn.GELU(),
-            nn.Dropout(dropout),
-            nn.Linear(2 * embedding_dim, embedding_dim),
-            nn.Dropout(dropout),
-        )
-
     def forward(self, x):
         # Pre-normalized attention
         residual = x
@@ -43,10 +33,6 @@ class CrossStockAttention(nn.Module):
         )
 
         x = residual + attn
-
-        # Feed-forward block
-        x = x + self.ffn(self.norm2(x))
-
         return x
 
 class ResidualBlock(nn.Module):
@@ -191,9 +177,7 @@ class Actor(nn.Module):
             [z, market, prev, prev_mean],
             dim=-1
         )
-
-        action_change = self.actor(x).squeeze(-1)
-        return action_change + prev_action
+        return self.actor(x).squeeze(-1)
 
 class Critic(nn.Module):
     def __init__(
