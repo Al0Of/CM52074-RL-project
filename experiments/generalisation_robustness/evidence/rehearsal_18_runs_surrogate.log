@@ -1,0 +1,170 @@
+REFUSED: the reference run has not been accepted: see `accept-reference`
+exit before acceptance: 1
+DDPG_permuted_s0_e1_94d61c71 epoch 1/1 eps=1.0 | train reward/yr -54.22 net -99.7% | val reward/yr -66.27 net -86.8% | 50s
+SURROGATE REHEARSAL: not evidence about +13
+Validation reward/year (Chris reported about +13; which reading he used is unknown):
+  final epoch -66.27 | mean of last 5 -66.27 | best -66.27 (epoch 1, optimistic)
+The same quantity for static portfolios, needed to interpret +13:
+  Agent                                reward/year  -66.27   net growth/year -1.148   Sharpe -4.70
+  Agent's average portfolio, fixed     reward/year   12.76   net growth/year +0.221   Sharpe 1.44
+  Untrained agent                      reward/year   12.79   net growth/year +0.216   Sharpe 1.46
+  Equal weight, rebalanced             reward/year   12.82   net growth/year +0.217   Sharpe 1.46
+  Equal weight, held                   reward/year   14.00   net growth/year +0.239   Sharpe 1.47
+  Best training asset, held            reward/year   24.52   net growth/year +0.731   Sharpe 1.47
+
+[1/18] DDPG_permuted_s0_e1_94d61c71
+
+[2/18] DDPG_real_s0_e1_eb42e5ee
+DDPG_real_s0_e1_eb42e5ee epoch 1/1 eps=1.0 | train reward/yr -55.22 net -99.8% | val reward/yr -69.27 net -89.1% | 50s
+
+[3/18] TD3_real_s0_e1_01c3da0d
+TD3_real_s0_e1_01c3da0d epoch 1/1 eps=1.0 | train reward/yr -55.22 net -99.8% | val reward/yr -63.64 net -83.7% | 72s
+
+[4/18] TD3_permuted_s0_e1_0388cc00
+TD3_permuted_s0_e1_0388cc00 epoch 1/1 eps=1.0 | train reward/yr -54.22 net -99.7% | val reward/yr -69.16 net -88.4% | 64s
+
+[5/18] SAC_real_s0_e1_1bb28493
+SAC_real_s0_e1_1bb28493 epoch 1/1 eps=- | train reward/yr 7.20 net +133.9% | val reward/yr 12.47 net +46.1% | 85s
+
+[6/18] SAC_permuted_s0_e1_0b137605
+SAC_permuted_s0_e1_0b137605 epoch 1/1 eps=- | train reward/yr 10.62 net +215.6% | val reward/yr 12.56 net +45.5% | 90s
+
+[7/18] DDPG_real_s1_e1_a006e131
+DDPG_real_s1_e1_a006e131 epoch 1/1 eps=1.0 | train reward/yr -51.55 net -99.7% | val reward/yr -51.45 net -81.5% | 61s
+
+[8/18] DDPG_permuted_s1_e1_b7c7f48e
+DDPG_permuted_s1_e1_b7c7f48e epoch 1/1 eps=1.0 | train reward/yr -48.69 net -99.5% | val reward/yr -74.42 net -87.6% | 61s
+
+[9/18] TD3_real_s1_e1_3f3ce401
+TD3_real_s1_e1_3f3ce401 epoch 1/1 eps=1.0 | train reward/yr -51.55 net -99.7% | val reward/yr -44.00 net -76.5% | 49s
+
+[10/18] TD3_permuted_s1_e1_c2588bea
+TD3_permuted_s1_e1_c2588bea epoch 1/1 eps=1.0 | train reward/yr -48.69 net -99.5% | val reward/yr -47.63 net -78.2% | 48s
+
+[11/18] SAC_real_s1_e1_ec44861e
+SAC_real_s1_e1_ec44861e epoch 1/1 eps=- | train reward/yr 7.20 net +133.6% | val reward/yr 11.52 net +41.6% | 70s
+
+[12/18] SAC_permuted_s1_e1_c7fc1884
+SAC_permuted_s1_e1_c7fc1884 epoch 1/1 eps=- | train reward/yr 9.98 net +195.7% | val reward/yr 12.27 net +43.8% | 69s
+
+[13/18] DDPG_real_s2_e1_7c5393b2
+DDPG_real_s2_e1_7c5393b2 epoch 1/1 eps=1.0 | train reward/yr -51.13 net -99.6% | val reward/yr -44.00 net -71.8% | 44s
+
+[14/18] DDPG_permuted_s2_e1_6a4c6b94
+DDPG_permuted_s2_e1_6a4c6b94 epoch 1/1 eps=1.0 | train reward/yr -48.19 net -99.5% | val reward/yr -42.22 net -72.1% | 42s
+/home/claude/scratch/rehearse.sh: line 4: 11634 Killed                  /home/claude/venv/bin/python -m experiments.generalisation_robustness run-all --study /home/claude/runs/rehearsal --snapshot /home/claude/runs/surrogate.csv
+exit run-all: 137
+REFUSED: runs cannot be compared:
+  - DDPG_permuted_s2_e1_6a4c6b94: final epoch not evaluated
+  - TD3_real_s2_e1_a973f995: training incomplete
+  - TD3_permuted_s2_e1_911dad9e: training incomplete
+  - SAC_real_s2_e1_a1926961: training incomplete
+  - SAC_permuted_s2_e1_9b496a36: training incomplete
+  - 5 of 18 runs missing
+exit analyse: 1
+=== runner killed with SIGKILL, then restarted ===
+
+[1/18] DDPG_permuted_s0_e1_94d61c71
+
+[2/18] DDPG_real_s0_e1_eb42e5ee
+
+[3/18] TD3_real_s0_e1_01c3da0d
+
+[4/18] TD3_permuted_s0_e1_0388cc00
+
+[5/18] SAC_real_s0_e1_1bb28493
+
+[6/18] SAC_permuted_s0_e1_0b137605
+
+[7/18] DDPG_real_s1_e1_a006e131
+
+[8/18] DDPG_permuted_s1_e1_b7c7f48e
+
+[9/18] TD3_real_s1_e1_3f3ce401
+
+[10/18] TD3_permuted_s1_e1_c2588bea
+
+[11/18] SAC_real_s1_e1_ec44861e
+
+[12/18] SAC_permuted_s1_e1_c7fc1884
+
+[13/18] DDPG_real_s2_e1_7c5393b2
+
+[14/18] DDPG_permuted_s2_e1_6a4c6b94
+
+[15/18] TD3_real_s2_e1_a973f995
+TD3_real_s2_e1_a973f995 epoch 1/1 eps=1.0 | train reward/yr -51.13 net -99.6% | val reward/yr -30.89 net -58.8% | 56s
+
+[16/18] TD3_permuted_s2_e1_911dad9e
+TD3_permuted_s2_e1_911dad9e epoch 1/1 eps=1.0 | train reward/yr -48.19 net -99.5% | val reward/yr -33.15 net -61.5% | 53s
+
+[17/18] SAC_real_s2_e1_a1926961
+SAC_real_s2_e1_a1926961 epoch 1/1 eps=- | train reward/yr 7.03 net +131.4% | val reward/yr 13.07 net +48.4% | 61s
+
+[18/18] SAC_permuted_s2_e1_9b496a36
+SAC_permuted_s2_e1_9b496a36 epoch 1/1 eps=- | train reward/yr 9.59 net +183.7% | val reward/yr 10.53 net +37.0% | 60s
+algorithm     mode  seed     state
+     DDPG permuted     0 evaluated
+     DDPG     real     0 evaluated
+      TD3     real     0 evaluated
+      TD3 permuted     0 evaluated
+      SAC     real     0 evaluated
+      SAC permuted     0 evaluated
+     DDPG     real     1 evaluated
+     DDPG permuted     1 evaluated
+      TD3     real     1 evaluated
+      TD3 permuted     1 evaluated
+      SAC     real     1 evaluated
+      SAC permuted     1 evaluated
+     DDPG     real     2 evaluated
+     DDPG permuted     2 evaluated
+      TD3     real     2 evaluated
+      TD3 permuted     2 evaluated
+      SAC     real     2 evaluated
+      SAC permuted     2 evaluated
+exit run-all: 0
+algorithm     mode      split            metric  n    mean     sd     min     max   ci_low  ci_high
+     DDPG permuted validation        log_growth  3  -1.017  0.256  -1.181  -0.722   -1.653   -0.382
+     DDPG permuted validation      total_return  3  -0.822  0.087  -0.876  -0.721   -1.039   -0.604
+     DDPG permuted validation            sharpe  3  -3.658  0.974  -4.698  -2.768   -6.077   -1.239
+     DDPG permuted validation      max_drawdown  3  -0.827  0.078  -0.876  -0.738   -1.020   -0.634
+     DDPG permuted validation turnover_per_year  3 267.188 57.272 212.087 326.408  124.917  409.459
+     DDPG permuted validation         cost_drag  3   1.392  0.298   1.105   1.700    0.652    2.132
+     DDPG permuted validation   reward_per_year  3 -60.966 16.741 -74.416 -42.217 -102.553  -19.380
+     DDPG     real validation        log_growth  3  -0.975  0.269  -1.253  -0.716   -1.643   -0.307
+     DDPG     real validation      total_return  3  -0.808  0.087  -0.891  -0.718   -1.023   -0.592
+     DDPG     real validation            sharpe  3  -3.384  0.804  -4.279  -2.726   -5.380   -1.388
+     DDPG     real validation      max_drawdown  3  -0.826  0.075  -0.904  -0.754   -1.012   -0.640
+     DDPG     real validation turnover_per_year  3 214.258 86.780 147.825 312.442   -1.316  429.832
+     DDPG     real validation         cost_drag  3   1.117  0.451   0.771   1.627   -0.005    2.238
+     DDPG     real validation   reward_per_year  3 -54.907 12.980 -69.265 -44.004  -87.152  -22.662
+      TD3     real validation        log_growth  3  -0.783  0.264  -1.026  -0.502   -1.439   -0.127
+      TD3     real validation      total_return  3  -0.730  0.128  -0.837  -0.588   -1.048   -0.412
+      TD3     real validation            sharpe  3  -3.184  0.784  -3.984  -2.417   -5.132   -1.236
+      TD3     real validation      max_drawdown  3  -0.740  0.124  -0.846  -0.604   -1.048   -0.433
+      TD3     real validation turnover_per_year  3 168.043 64.005 129.002 241.909    9.046  327.039
+      TD3     real validation         cost_drag  3   0.876  0.333   0.673   1.260    0.049    1.702
+      TD3     real validation   reward_per_year  3 -46.179 16.483 -63.643 -30.894  -87.124   -5.233
+      TD3 permuted validation        log_growth  3  -0.874  0.339  -1.219  -0.541   -1.717   -0.031
+      TD3 permuted validation      total_return  3  -0.760  0.136  -0.884  -0.615   -1.097   -0.423
+      TD3 permuted validation            sharpe  3  -4.283  1.604  -5.909  -2.702   -8.268   -0.298
+      TD3 permuted validation      max_drawdown  3  -0.763  0.135  -0.884  -0.618   -1.098   -0.429
+      TD3 permuted validation turnover_per_year  3 179.370 73.592 136.803 264.347   -3.443  362.183
+      TD3 permuted validation         cost_drag  3   0.935  0.383   0.713   1.377   -0.016    1.886
+      TD3 permuted validation   reward_per_year  3 -49.978 18.118 -69.155 -33.148  -94.985   -4.970
+      SAC     real validation        log_growth  3   0.212  0.014   0.197   0.223    0.178    0.245
+      SAC     real validation      total_return  3   0.454  0.035   0.416   0.484    0.368    0.540
+      SAC     real validation            sharpe  3   1.398  0.049   1.342   1.434    1.275    1.521
+      SAC     real validation      max_drawdown  3  -0.107  0.012  -0.120  -0.097   -0.136   -0.077
+      SAC     real validation turnover_per_year  3   3.998  0.892   3.094   4.877    1.782    6.214
+      SAC     real validation         cost_drag  3   0.024  0.005   0.019   0.028    0.012    0.035
+      SAC     real validation   reward_per_year  3  12.354  0.778  11.523  13.065   10.421   14.286
+      SAC permuted validation        log_growth  3   0.199  0.018   0.178   0.212    0.154    0.243
+      SAC permuted validation      total_return  3   0.421  0.045   0.370   0.455    0.310    0.532
+      SAC permuted validation            sharpe  3   1.362  0.119   1.232   1.466    1.065    1.659
+      SAC permuted validation      max_drawdown  3  -0.106  0.008  -0.111  -0.097   -0.125   -0.086
+      SAC permuted validation turnover_per_year  3   3.760  3.714   1.172   8.016   -5.467   12.987
+      SAC permuted validation         cost_drag  3   0.022  0.019   0.009   0.044   -0.025    0.070
+      SAC permuted validation   reward_per_year  3  11.789  1.097  10.534  12.564    9.064   14.515
+tables and figures in /home/claude/runs/rehearsal/analysis
+exit analyse: 0
