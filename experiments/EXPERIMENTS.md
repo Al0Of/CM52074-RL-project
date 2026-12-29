@@ -1482,3 +1482,11 @@ Full report: `experiments/results/EXP-010B/README.md`; deviations and tests: `ch
 * **Algorithm development is closed.** The qualifications that apply across experiments are in
   [AREA3.md](AREA3.md#qualifications-and-open-limitations). No further training, tuning,
   algorithm, financial download or test-set evaluation is planned in Area 3.
+
+## EXP-011 | TD3-logit exploration and annealing | smoke only
+
+[Protocol](results/EXP-011/PROTOCOL.md) and [audit](results/EXP-011/METHODS.md). Base 51ef0bf. A Gaussian, B constant replacement, C scheduled replacement, D adds pairwise actor diversity. No primary financial results. No winner selected.
+
+**Closure, 28 December 2026.** Original protocol and budget stop preserved. Neither full nor reduced ablation will run. The 268 recorded tests passed. The smoke checks verified execution only. Annealing and diversity effects on learning remain unresolved. See [integration note](results/EXP-011/CHRIS.md).
+
+**Review qualification (29 December 2026).** The SOM-occupancy comparison is biased towards replacement by construction. The arms differ in distribution, magnitude and replacement behaviour. The report figure averages seeds. See [README §7](results/EXP-011/README.md). Results and protocol unchanged.

@@ -1,0 +1,9 @@
+# Evidence for the design
+
+[Lillicrap et al.](https://arxiv.org/abs/1509.02971) separate deterministic control from a noisy behaviour policy and replay, using temporally correlated noise. [Fujimoto et al.](https://proceedings.mlr.press/v80/fujimoto18a.html) smooth bootstrap actions and delay actor updates to address approximation error. The project maps Gaussian noise into score space to keep allocations feasible. [OpenAI's TD3 implementation notes](https://spinningup.openai.com/en/latest/algorithms/td3.html) describe uniform initial actions followed by noisy policy actions. Chris instead interleaves complete random portfolios and clean actions.
+
+[PyTorch Dirichlet](https://docs.pytorch.org/docs/stable/distributions.html#dirichlet) specifies positive concentrations and simplex support. At all ones the density is constant because each weight has exponent zero. Independent uniforms do not enforce a unit sum. A [constrained power allocation study](https://www.sciencedirect.com/science/article/pii/S0951832022001831) illustrates learning a Dirichlet allocation policy. Here the sampler has fixed parameters.
+
+[Hollenstein et al.](https://arxiv.org/abs/2206.03787) find that greater noise can increase coverage without improving return and that decay can help. Their continuous-control results cannot determine our portfolio schedule. [Haarnoja et al.](https://proceedings.mlr.press/v80/haarnoja18b.html) optimise stochastic policy entropy at each state. Chris rewards differences across states, which can arise from pending positions alone. Test fixed-pending responsiveness separately.
+
+[Henderson et al.](https://arxiv.org/abs/1709.06560) motivate matching seeds and implementation details. [Agarwal et al.](https://papers.neurips.cc/paper/2021/hash/f514cec81cb148559cf475e7426eed5e-Abstract.html) emphasise uncertainty with few runs. Three seeds on a shared history warrant paired descriptive results only.

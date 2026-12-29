@@ -435,3 +435,11 @@ Other limitations:
   through returns.
 - **Comparisons across algorithm families** (for example PPO against SAC) change several
   things at once. They do not isolate one mechanism.
+
+## EXP-011 | 28 December 2026 | bounded follow-up
+
+[Exploration verification](results/EXP-011/README.md). The shared-map sampler check found wider coverage and larger moves from equal logits. The budget stop preceded primary training. No change to the EXP-010B selection decision.
+
+**Closed after implementation audit and fixed-logit sampling checks.** [Report figure](results/EXP-011/report.png) uses Chris Pitcher’s exploration and SOM approach. All cells visited does not imply complete simplex coverage. No trained-policy comparison or final selection. TD3-logit remains a reference only.
+
+**Review qualification (29 December 2026).** "Wider coverage" refers to SOM-cell occupancy on a map fitted to the same uniform Dirichlet distribution that the replacement arm samples, so full occupancy was practically certain by construction. The Gaussian–replacement contrast also changes magnitude and replacement behaviour, not only geometry. The report figure is a seed average (see [README §7](results/EXP-011/README.md)).
