@@ -1,0 +1,88 @@
+[
+  {
+    "check": "independent_normalisation",
+    "status": "PASS",
+    "result": {
+      "Open": 0.0,
+      "High": 4.440892098500626e-16,
+      "Low": 0.0,
+      "Close": 0.0,
+      "Volume": 0.0
+    }
+  },
+  {
+    "check": "future_shocks",
+    "status": "PASS",
+    "result": {
+      "prices": {
+        "training_max_delta": 0,
+        "earlier_validation_max_delta": 0,
+        "shocked_max_delta": 568.2581580748212
+      },
+      "volume": {
+        "training_max_delta": 0,
+        "earlier_validation_max_delta": 0,
+        "shocked_max_delta": 2.9098804528470925
+      }
+    }
+  },
+  {
+    "check": "missing_future_and_selection",
+    "status": "PASS",
+    "result": {
+      "fixed_training_identical": true,
+      "carried_forward_rows": 40,
+      "default_coverage_removed": [
+        "SIM00"
+      ],
+      "warning": "Inspect selection dependence and stale prices. Synthetic stress only."
+    }
+  },
+  {
+    "check": "reordered_input",
+    "status": "PASS",
+    "result": {
+      "adapter_rejected": true,
+      "reason": "Env2 asset or feature order mismatch"
+    }
+  },
+  {
+    "check": "cash_only",
+    "status": "PASS",
+    "result": {
+      "value": 1000000.0,
+      "cash": 1000000.0,
+      "trades": 0,
+      "commissions": 0,
+      "execution_loss": 0.0,
+      "minimum_fill_cash": 1000000.0,
+      "turnover": 0.0,
+      "finite_reward": true
+    }
+  },
+  {
+    "check": "flat_execution",
+    "status": "PASS",
+    "result": {
+      "nonfinite_raw_rewards": 31,
+      "entry_loss": 7612.686567164492,
+      "final": 992387.3134328355
+    }
+  },
+  {
+    "check": "repeated_path",
+    "status": "PASS",
+    "result": {
+      "identical_steps": 32,
+      "final": 1002841.1893980887
+    }
+  },
+  {
+    "check": "financial_pipeline_guard",
+    "status": "PASS",
+    "result": {
+      "flat_rejected": true,
+      "normal_scale": 0.012052545684977153
+    }
+  }
+]
