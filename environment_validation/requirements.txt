@@ -7,3 +7,4 @@ pandas_market_calendars==5.7.2
 gymnasium==1.4.0
 pytest==9.2.0
 scikit-learn==1.10.0
+matplotlib>=3.8,<4

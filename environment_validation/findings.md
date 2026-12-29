@@ -1,8 +1,8 @@
-# Area 1 | Financial data and environment validation
+# Portfolio validation results
 
 ## What changes when price updates stop?
 
-In a controlled decline, carrying forward 40 stale quotes for eight of ten assets reduced visible drawdown from 18.17% to 3.63% through the final missing day. The first fresh quote then produced a 15.51% portfolio loss, versus 0.50% with complete prices. Both valuations agreed again that day. Missing quotes changed when losses appeared.
+In a controlled decline, carrying the last quote forward for 40 days on eight of ten assets reduced visible drawdown from 18.17% to 3.63% through the final missing day. The first fresh quote then produced a 15.51% portfolio loss, versus 0.50% with complete prices. Both valuations agreed again that day. Missing quotes changed when losses appeared.
 
 ![Portfolio value and peak error in a falling market](reference/valuation.png)
 
@@ -33,14 +33,10 @@ For future datasets, record per-field missing counts and the longest stale run b
 
 The original EXP-009B analysis used recorded validation results. At 20,000 interactions DDPG beats both benchmarks on the market component in two seeds, but in none after half or all recorded execution effects. These are fixed-path calculations. TD3-logit's two wins coincide with near-static single-stock holdings in the team's report, so the wins alone do not establish adaptive allocation.
 
-The Phase 2 Mac and Linux runs returned byte-identical checks and 32-step replay files. Future price and volume shocks left earlier features unchanged. Flat-price accounting reconciled, while 31 of 32 raw rewards were nonfinite. The financial runner rejected zero scale. See ../phase2/REFERENCE.md. No raw historical snapshot was recovered.
+The macOS and Linux reference runs returned byte-identical checks and 32-step replay files. Future price and volume shocks left earlier features unchanged. Flat-price accounting reconciled, while 31 of 32 raw rewards were nonfinite. The financial runner rejected zero scale. No raw historical snapshot was recovered.
 
-## Reproduction
+## Reading the outputs
 
-Use Python 3.12 with ../phase2/requirements.txt. From the repository root run:
+The valuation error is 100 × (filled / complete − 1). Drawdown is a positive peak decline. The volatility columns use the sample standard deviation of daily log returns across 79 intervals. Offset zero is the first missing row.
 
-    python3 -B area1_review/robustness/verify.py
-
-This reruns the existing tests, eight diagnostics and the paired and selection grids, then checks the three CSVs against reference tables. Results are written outside the repository. The reference PNG is included. To rebuild it separately with matplotlib installed, run plot.py with the generated results directory as its argument. CSV error is 100 × (filled / complete − 1). Drawdowns are positive peak declines. SD uses sample daily log returns across 79 evaluation intervals. Offset zero is the first missing row.
-
-The shared Env2, financial runner, synthetic fixture, integration tests and historical evaluations are team work.
+The shared implementation is in [Env2](../scripts/Env2.py), [financial preparation](../experiments/financial.py) and [execution accounting](../experiments/execution.py). The group's [historical experiment](../experiments/results/EXP-009B/README.md) supplies the validation records. The synthetic data comes from the [cash audit](../experiments/results/Env2-negative-cash/README.md).
