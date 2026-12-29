@@ -443,3 +443,36 @@ Other limitations:
 **Closed after implementation audit and fixed-logit sampling checks.** [Report figure](results/EXP-011/report.png) uses Chris Pitcher’s exploration and SOM approach. All cells visited does not imply complete simplex coverage. No trained-policy comparison or final selection. TD3-logit remains a reference only.
 
 **Review qualification (29 December 2026).** "Wider coverage" refers to SOM-cell occupancy on a map fitted to the same uniform Dirichlet distribution that the replacement arm samples, so full occupancy was practically certain by construction. The Gaussian–replacement contrast also changes magnitude and replacement behaviour, not only geometry. The report figure is a seed average (see [README §7](results/EXP-011/README.md)).
+
+## Post-audit qualifications | 29–30 December 2026
+
+These qualifications refine the wording of earlier summaries in this file. They change no number,
+gate, decision or accepted result, and the experiment reports above are kept as written. Each item
+was recomputed from the committed files cited.
+
+1. **Random-agent comparison.**
+   - Without penalties, historical policies at 5,000 interactions were, on average, at or near the
+     random agents (EXP-007 arm means −2.20 to −3.79 against a random mean of −2.35); 3 of 21
+     EXP-007 runs exceeded every random seed (`results/EXP-007/final.csv`,
+     `results/EXP-009B/benchmarks.csv`).
+   - At 20,000 interactions, DDPG exceeded every random seed in 2 of 3 seeds and SAC in 1, narrowly
+     (`results/EXP-009B/evaluations.csv`).
+   - TD3-logit's positive validation wealth at 20,000 is a static single-asset hold.
+   - "No historical agent beat random" should therefore not be used.
+2. **Critic ranking.** EXP-004 single-seed Q1 concordance reached .61–.66 for DDPG and TD3-logit
+   (`results/EXP-004/rankings.csv`; TD3-logit .660–.662). EXP-009B three-seed means at 20,000
+   were .44–.55 (`results/EXP-009B/critic_rankings.csv`). Read "never ranked actions better than
+   chance" (Overall picture, item 2) as "no consistent or reliable ranking".
+3. **Costs.** EXP-004's constant turnover across spreads is a property of the frozen replay. At
+   zero spread, two of four frozen policies roughly matched equal weighting and two still lost
+   (`results/EXP-004/spread.csv`). Costs were the main loss channel but not shown to be the sole
+   cause.
+4. **Interventions.** Holdings state, two-step targets, the TD3 mechanisms, turnover and
+   concentration penalties, a four-fold budget and PPO were each individually insufficient to
+   resolve the historical learning problem. None is thereby ruled out as a contributing factor.
+5. **Generated Level 3.** L3 shares the cost and delay assumptions of the historical broker in a
+   separate NumPy implementation; it is not the same broker. The L3 reference rule acts on the
+   observed indicator and holds its current weights when no signal is present; it has no access
+   to the true regime (`experiments/levels009.py`).
+6. **Five thousand interactions.** On the generated levels SAC passed no level at 5,000, but
+   TD3-logit passed L2 in 3 of 3 seeds (`results/EXP-009/levels_gates.csv`).
