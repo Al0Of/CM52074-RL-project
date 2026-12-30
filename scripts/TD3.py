@@ -277,12 +277,13 @@ class Agent:
             scores = self.actor(tensor_state).squeeze(0)
         check_finite("actor scores", scores)
         action = self.policy(scores)
-     
-        alpha = torch.full_like(action, self.alpha)
-        gamma = torch._standard_gamma(alpha, generator=self.noise_generator)
-        gamma = gamma.clamp_min(torch.finfo(gamma.dtype).tiny)
-        action = self.exploration_eps * (gamma / gamma.sum(dim=-1, keepdim=True)) + (1-self.exploration_eps)*action
-         
+        if noise and self.alpha > 0 and self.exploration_eps > 0:
+            # Dirichlet sample = normalised Gamma(alpha, 1) draws
+            alpha = torch.full_like(action, self.alpha)
+            gamma = torch._standard_gamma(alpha, generator=self.noise_generator)
+            gamma = gamma.clamp_min(torch.finfo(gamma.dtype).tiny)
+            dirichlet = gamma / gamma.sum(dim=-1, keepdim=True)
+            action = (1 - self.exploration_eps) * action + self.exploration_eps * dirichlet
         check_finite("action", action)
         return action.cpu().numpy()
 
