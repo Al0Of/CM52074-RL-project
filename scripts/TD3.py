@@ -263,6 +263,7 @@ class Agent:
         self.alpha = 1
         self.div_term = 0.1
         self.exploration_eps = self.exploration_std
+        self.dirichlet_noise = True
 
     # -- policy --------------------------------------------------------------
     def policy(self, scores: torch.Tensor) -> torch.Tensor:
@@ -272,18 +273,45 @@ class Agent:
     def select_action(self, state, noise: bool) -> np.ndarray:
         """state = (pending action (O,), observation (W, O*F)[, actual risky weights (O,)]).
         Deterministic if noise=False."""
+    
         tensor_state = self.replay_buffer.state_to_tensor(state)
+    
         with _eval_mode(self.actor):
             scores = self.actor(tensor_state).squeeze(0)
+    
         check_finite("actor scores", scores)
-        action = self.policy(scores)
-        if noise and self.alpha > 0 and self.exploration_eps > 0:
-            # Dirichlet sample = normalised Gamma(alpha, 1) draws
-            alpha = torch.full_like(action, self.alpha)
-            gamma = torch._standard_gamma(alpha, generator=self.noise_generator)
-            gamma = gamma.clamp_min(torch.finfo(gamma.dtype).tiny)
-            dirichlet = gamma / gamma.sum(dim=-1, keepdim=True)
-            action = (1 - self.exploration_eps) * action + self.exploration_eps * dirichlet
+    
+        if self.dirichlet_noise:
+            action = self.policy(scores)
+    
+            if noise and self.alpha > 0 and self.exploration_eps > 0:
+                alpha = torch.full_like(action, self.alpha)
+                gamma = torch._standard_gamma(
+                    alpha, generator=self.noise_generator
+                )
+                gamma = gamma.clamp_min(torch.finfo(gamma.dtype).tiny)
+                dirichlet = gamma / gamma.sum(dim=-1, keepdim=True)
+    
+                action = (
+                    (1 - self.exploration_eps) * action
+                    + self.exploration_eps * dirichlet
+                )
+    
+            check_finite("action", action)
+            return action.cpu().numpy()
+    
+        mode = self.config.target_smoothing
+    
+        if not self.smoothing_active or not noise:
+            return self.policy(scores).cpu().numpy()
+    
+        target_noise = self.target_noise(scores.shape)
+    
+        if mode == "logit":
+            action = self.policy(scores + target_noise)
+        else:
+            action = project_simplex(self.policy(scores) + target_noise)
+    
         check_finite("action", action)
         return action.cpu().numpy()
 
