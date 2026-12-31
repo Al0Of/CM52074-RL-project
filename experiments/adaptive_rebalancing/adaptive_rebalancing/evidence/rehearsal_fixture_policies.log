@@ -1,0 +1,222 @@
+SURROGATE prices; untrained fixture policies. Not financial evidence.
+SURROGATE snapshot /home/claude/runs/s2_fixture/surrogate.csv (2012, 55)
+calibrate: 69 s
+freeze: 0 s
+homogeneous_DDPG_permuted        ensemble
+homogeneous_DDPG_permuted        disagreement
+homogeneous_DDPG_permuted        risk_only
+homogeneous_DDPG_permuted        disagreement_risk
+homogeneous_DDPG_permuted        weekly
+homogeneous_DDPG_permuted        monthly
+homogeneous_DDPG_permuted        constant_step
+homogeneous_DDPG_permuted        constant_matched
+homogeneous_DDPG_permuted        random_days_000
+homogeneous_DDPG_permuted        random_days_001
+homogeneous_DDPG_permuted        random_days_002
+homogeneous_DDPG_permuted        retrospective_000
+heterogeneous_permuted_s0        ensemble
+heterogeneous_permuted_s0        disagreement
+heterogeneous_permuted_s0        risk_only
+heterogeneous_permuted_s0        disagreement_risk
+heterogeneous_permuted_s0        weekly
+heterogeneous_permuted_s0        monthly
+heterogeneous_permuted_s0        constant_step
+heterogeneous_permuted_s0        constant_matched
+heterogeneous_permuted_s1        ensemble
+heterogeneous_permuted_s1        disagreement
+heterogeneous_permuted_s1        risk_only
+heterogeneous_permuted_s1        disagreement_risk
+heterogeneous_permuted_s1        weekly
+heterogeneous_permuted_s1        monthly
+heterogeneous_permuted_s1        constant_step
+heterogeneous_permuted_s1        constant_matched
+heterogeneous_permuted_s2        ensemble
+heterogeneous_permuted_s2        disagreement
+heterogeneous_permuted_s2        risk_only
+heterogeneous_permuted_s2        disagreement_risk
+heterogeneous_permuted_s2        weekly
+heterogeneous_permuted_s2        monthly
+heterogeneous_permuted_s2        constant_step
+heterogeneous_permuted_s2        constant_matched
+validate: 52 s
+*** SURROGATE REHEARSAL: these numbers test the code and are not results ***
+                 ensemble                       condition  sharpe  log_growth  volatility  max_drawdown  turnover_per_year  cost_drag
+homogeneous_DDPG_permuted                 individual_mean   1.155       0.177       0.165        -0.109             10.679      0.058
+homogeneous_DDPG_permuted          individual_funded_mean   1.208       0.185       0.164        -0.109              9.581      0.052
+homogeneous_DDPG_permuted                constant_matched   1.492       0.230       0.163        -0.101              2.989      0.018
+homogeneous_DDPG_permuted                   constant_step   1.519       0.241       0.168        -0.111              0.715      0.006
+homogeneous_DDPG_permuted                    disagreement   1.449       0.220       0.161        -0.099              2.371      0.015
+homogeneous_DDPG_permuted               disagreement_risk   1.449       0.220       0.161        -0.099              2.371      0.015
+homogeneous_DDPG_permuted                        ensemble   1.420       0.221       0.165        -0.100              4.799      0.028
+homogeneous_DDPG_permuted                         monthly   1.381       0.218       0.168        -0.098              0.846      0.007
+homogeneous_DDPG_permuted                       risk_only   1.420       0.221       0.165        -0.100              4.799      0.028
+homogeneous_DDPG_permuted                          weekly   1.484       0.232       0.165        -0.103              1.590      0.011
+homogeneous_DDPG_permuted                random_days_mean   1.389       0.215       0.165        -0.105              3.773      0.022
+homogeneous_DDPG_permuted retrospective_mean (diagnostic)   1.463       0.228       0.165        -0.105              3.675      0.022
+heterogeneous_permuted_s0                 individual_mean   1.247       0.185       0.159        -0.099              8.927      0.049
+heterogeneous_permuted_s0          individual_funded_mean   1.280       0.190       0.158        -0.099              8.093      0.045
+heterogeneous_permuted_s0                constant_matched   1.441       0.215       0.158        -0.101              2.607      0.016
+heterogeneous_permuted_s0                   constant_step   1.468       0.230       0.166        -0.109              0.733      0.007
+heterogeneous_permuted_s0                    disagreement   1.467       0.218       0.157        -0.096              2.006      0.013
+heterogeneous_permuted_s0               disagreement_risk   1.467       0.218       0.157        -0.096              2.006      0.013
+heterogeneous_permuted_s0                        ensemble   1.338       0.199       0.158        -0.095              4.873      0.028
+heterogeneous_permuted_s0                         monthly   1.404       0.213       0.161        -0.097              0.985      0.008
+heterogeneous_permuted_s0                       risk_only   1.338       0.199       0.158        -0.095              4.873      0.028
+heterogeneous_permuted_s0                          weekly   1.467       0.218       0.157        -0.099              1.838      0.012
+heterogeneous_permuted_s1                 individual_mean   1.256       0.185       0.158        -0.107              6.819      0.038
+heterogeneous_permuted_s1          individual_funded_mean   1.264       0.186       0.157        -0.107              6.329      0.036
+heterogeneous_permuted_s1                constant_matched   1.455       0.215       0.156        -0.098              1.716      0.012
+heterogeneous_permuted_s1                   constant_step   1.384       0.206       0.157        -0.106              0.591      0.006
+heterogeneous_permuted_s1                    disagreement   1.438       0.214       0.158        -0.103              1.760      0.012
+heterogeneous_permuted_s1               disagreement_risk   1.438       0.214       0.158        -0.103              1.760      0.012
+heterogeneous_permuted_s1                        ensemble   1.467       0.217       0.156        -0.099              3.215      0.019
+heterogeneous_permuted_s1                         monthly   1.441       0.217       0.160        -0.109              0.941      0.008
+heterogeneous_permuted_s1                       risk_only   1.467       0.217       0.156        -0.099              3.215      0.019
+heterogeneous_permuted_s1                          weekly   1.500       0.223       0.157        -0.105              1.081      0.008
+heterogeneous_permuted_s2                 individual_mean   1.333       0.200       0.160        -0.111              5.512      0.031
+heterogeneous_permuted_s2          individual_funded_mean   1.346       0.202       0.159        -0.111              4.993      0.029
+heterogeneous_permuted_s2                constant_matched   1.445       0.215       0.157        -0.100              1.198      0.009
+heterogeneous_permuted_s2                   constant_step   1.426       0.220       0.163        -0.105              0.594      0.006
+heterogeneous_permuted_s2                    disagreement   1.486       0.222       0.158        -0.094              1.361      0.010
+heterogeneous_permuted_s2               disagreement_risk   1.486       0.222       0.158        -0.094              1.361      0.010
+heterogeneous_permuted_s2                        ensemble   1.441       0.214       0.157        -0.099              1.774      0.012
+heterogeneous_permuted_s2                         monthly   1.440       0.216       0.158        -0.109              0.775      0.007
+heterogeneous_permuted_s2                       risk_only   1.441       0.214       0.157        -0.099              1.774      0.012
+heterogeneous_permuted_s2                          weekly   1.425       0.211       0.156        -0.102              1.117      0.008
+                benchmark                         ew_hold   1.467       0.239       0.173        -0.113              0.566      0.006
+                benchmark                    ew_rebalance   1.462       0.217       0.157        -0.108              0.819      0.007
+                benchmark                inverse_vol_hold   1.342       0.191       0.151        -0.107              0.566      0.006
+
+Paired contrasts (Sharpe difference, 95% block-bootstrap interval)
+                 ensemble                                        contrast  sharpe_difference  sharpe_ci_low  sharpe_ci_high  growth_difference  drawdown_difference  cost_difference  active_days                               reading
+homogeneous_DDPG_permuted                                      ensembling              0.213          0.129           0.291              0.036                0.009           -0.025          NaN                                   NaN
+homogeneous_DDPG_permuted         ensembling (unmatched, Study 1 members)              0.265          0.183           0.361              0.044                0.009           -0.031          NaN                                   NaN
+homogeneous_DDPG_permuted                          disagreement awareness              0.029         -0.053           0.111             -0.001                0.001           -0.013         72.0                           informative
+homogeneous_DDPG_permuted                            risk awareness alone              0.000          0.000           0.000              0.000                0.000            0.000          0.0 inconclusive: component rarely active
+homogeneous_DDPG_permuted                                  risk awareness              0.000          0.000           0.000              0.000                0.000            0.000          0.0 inconclusive: component rarely active
+homogeneous_DDPG_permuted                         disagreement given risk              0.029         -0.053           0.111             -0.001                0.001           -0.013         72.0                           informative
+homogeneous_DDPG_permuted                                     full method              0.029         -0.053           0.111             -0.001                0.001           -0.013          NaN                                   NaN
+homogeneous_DDPG_permuted                    disagreement vs trading less             -0.043         -0.156           0.057             -0.009                0.002           -0.003          NaN                                   NaN
+homogeneous_DDPG_permuted                     full method vs trading less             -0.043         -0.156           0.057             -0.009                0.002           -0.003          NaN                                   NaN
+homogeneous_DDPG_permuted                           full method vs weekly             -0.035         -0.134           0.086             -0.012                0.005            0.004          NaN                                   NaN
+homogeneous_DDPG_permuted                          full method vs monthly              0.068         -0.050           0.182              0.002               -0.001            0.008          NaN                                   NaN
+homogeneous_DDPG_permuted                disagreement vs random_days_mean              0.060         -0.021           0.141              0.005                0.006           -0.007          NaN                                   NaN
+homogeneous_DDPG_permuted disagreement vs retrospective_mean (diagnostic)             -0.014         -0.141           0.112             -0.007                0.006           -0.007          NaN                                   NaN
+homogeneous_DDPG_permuted                       interaction (descriptive)              0.000            NaN             NaN                NaN                  NaN              NaN          NaN                                   NaN
+heterogeneous_permuted_s0                                      ensembling              0.058         -0.026           0.138              0.009                0.004           -0.017          NaN                                   NaN
+heterogeneous_permuted_s0         ensembling (unmatched, Study 1 members)              0.091          0.025           0.174              0.014                0.004           -0.021          NaN                                   NaN
+heterogeneous_permuted_s0                          disagreement awareness              0.129          0.042           0.233              0.020               -0.001           -0.015         63.0                           informative
+heterogeneous_permuted_s0                            risk awareness alone              0.000          0.000           0.000              0.000                0.000            0.000          0.0 inconclusive: component rarely active
+heterogeneous_permuted_s0                                  risk awareness              0.000          0.000           0.000              0.000                0.000            0.000          0.0 inconclusive: component rarely active
+heterogeneous_permuted_s0                         disagreement given risk              0.129          0.042           0.233              0.020               -0.001           -0.015         63.0                           informative
+heterogeneous_permuted_s0                                     full method              0.129          0.042           0.233              0.020               -0.001           -0.015          NaN                                   NaN
+heterogeneous_permuted_s0                    disagreement vs trading less              0.025         -0.065           0.117              0.003                0.006           -0.003          NaN                                   NaN
+heterogeneous_permuted_s0                     full method vs trading less              0.025         -0.065           0.117              0.003                0.006           -0.003          NaN                                   NaN
+heterogeneous_permuted_s0                           full method vs weekly             -0.000         -0.113           0.147             -0.000                0.003            0.001          NaN                                   NaN
+heterogeneous_permuted_s0                          full method vs monthly              0.062         -0.036           0.166              0.005                0.002            0.005          NaN                                   NaN
+heterogeneous_permuted_s0                       interaction (descriptive)             -0.000            NaN             NaN                NaN                  NaN              NaN          NaN                                   NaN
+heterogeneous_permuted_s1                                      ensembling              0.203          0.124           0.275              0.031                0.007           -0.016          NaN                                   NaN
+heterogeneous_permuted_s1         ensembling (unmatched, Study 1 members)              0.212          0.133           0.289              0.031                0.008           -0.019          NaN                                   NaN
+heterogeneous_permuted_s1                          disagreement awareness             -0.029         -0.100           0.043             -0.003               -0.004           -0.008         53.0                           informative
+heterogeneous_permuted_s1                            risk awareness alone              0.000          0.000           0.000              0.000                0.000            0.000          0.0 inconclusive: component rarely active
+heterogeneous_permuted_s1                                  risk awareness              0.000          0.000           0.000              0.000                0.000            0.000          0.0 inconclusive: component rarely active
+heterogeneous_permuted_s1                         disagreement given risk             -0.029         -0.100           0.043             -0.003               -0.004           -0.008         53.0                           informative
+heterogeneous_permuted_s1                                     full method             -0.029         -0.100           0.043             -0.003               -0.004           -0.008          NaN                                   NaN
+heterogeneous_permuted_s1                    disagreement vs trading less             -0.017         -0.111           0.076             -0.001               -0.005            0.000          NaN                                   NaN
+heterogeneous_permuted_s1                     full method vs trading less             -0.017         -0.111           0.076             -0.001               -0.005            0.000          NaN                                   NaN
+heterogeneous_permuted_s1                           full method vs weekly             -0.061         -0.169           0.039             -0.009                0.001            0.003          NaN                                   NaN
+heterogeneous_permuted_s1                          full method vs monthly             -0.003         -0.119           0.114             -0.003                0.005            0.004          NaN                                   NaN
+heterogeneous_permuted_s1                       interaction (descriptive)              0.000            NaN             NaN                NaN                  NaN              NaN          NaN                                   NaN
+heterogeneous_permuted_s2                                      ensembling              0.095          0.022           0.157              0.012                0.011           -0.017          NaN                                   NaN
+heterogeneous_permuted_s2         ensembling (unmatched, Study 1 members)              0.108          0.036           0.172              0.014                0.012           -0.019          NaN                                   NaN
+heterogeneous_permuted_s2                          disagreement awareness              0.045         -0.019           0.106              0.008                0.005           -0.002         31.0                           informative
+heterogeneous_permuted_s2                            risk awareness alone              0.000          0.000           0.000              0.000                0.000            0.000          0.0 inconclusive: component rarely active
+heterogeneous_permuted_s2                                  risk awareness              0.000          0.000           0.000              0.000                0.000            0.000          0.0 inconclusive: component rarely active
+heterogeneous_permuted_s2                         disagreement given risk              0.045         -0.019           0.106              0.008                0.005           -0.002         31.0                           informative
+heterogeneous_permuted_s2                                     full method              0.045         -0.019           0.106              0.008                0.005           -0.002          NaN                                   NaN
+heterogeneous_permuted_s2                    disagreement vs trading less              0.041         -0.039           0.108              0.007                0.006            0.001          NaN                                   NaN
+heterogeneous_permuted_s2                     full method vs trading less              0.041         -0.039           0.108              0.007                0.006            0.001          NaN                                   NaN
+heterogeneous_permuted_s2                           full method vs weekly              0.060         -0.026           0.128              0.011                0.007            0.001          NaN                                   NaN
+heterogeneous_permuted_s2                          full method vs monthly              0.045         -0.096           0.166              0.007                0.015            0.003          NaN                                   NaN
+heterogeneous_permuted_s2                       interaction (descriptive)             -0.000            NaN             NaN                NaN                  NaN              NaN          NaN                                   NaN
+
+Did each component really act? (days on which it changed the decision, and the executed trades)
+                 ensemble         condition    component  high_state_days  changed_decision_days  changed_trade_days  changed_trade_episodes  mean_trade_change  days_with_different_turnover  informative
+homogeneous_DDPG_permuted      disagreement disagreement              113                  113.0                72.0                    47.0              0.025                           182         True
+homogeneous_DDPG_permuted         risk_only         risk                1                    0.0                 0.0                     0.0              0.000                             0        False
+homogeneous_DDPG_permuted disagreement_risk         risk                0                    0.0                 0.0                     0.0              0.000                             0        False
+homogeneous_DDPG_permuted disagreement_risk disagreement              113                  113.0                72.0                    47.0              0.025                           182         True
+heterogeneous_permuted_s0      disagreement disagreement              109                  109.0                63.0                    48.0              0.028                           188         True
+heterogeneous_permuted_s0         risk_only         risk                1                    0.0                 0.0                     0.0              0.000                             0        False
+heterogeneous_permuted_s0 disagreement_risk         risk                0                    0.0                 0.0                     0.0              0.000                             0        False
+heterogeneous_permuted_s0 disagreement_risk disagreement              109                  109.0                63.0                    48.0              0.028                           188         True
+heterogeneous_permuted_s1      disagreement disagreement              123                  123.0                53.0                    35.0              0.019                           147         True
+heterogeneous_permuted_s1         risk_only         risk                0                    0.0                 0.0                     0.0              0.000                             0        False
+heterogeneous_permuted_s1 disagreement_risk         risk                0                    0.0                 0.0                     0.0              0.000                             0        False
+heterogeneous_permuted_s1 disagreement_risk disagreement              123                  123.0                53.0                    35.0              0.019                           147         True
+heterogeneous_permuted_s2      disagreement disagreement              100                  100.0                31.0                    24.0              0.014                            87         True
+heterogeneous_permuted_s2         risk_only         risk                0                    0.0                 0.0                     0.0              0.000                             0        False
+heterogeneous_permuted_s2 disagreement_risk         risk                0                    0.0                 0.0                     0.0              0.000                             0        False
+heterogeneous_permuted_s2 disagreement_risk disagreement              100                  100.0                31.0                    24.0              0.014                            87         True
+
+Borrowing, share of wealth: estimated when the order was sent, and realised at the broker
+                 ensemble         condition           member  estimated_borrowing_max  realised_borrowing_max  realised_borrowing_mean  realised_borrowing_days  days_realised_above_limit
+                                    ew_hold                                       NaN                  0.0002                   0.0002                      444                        NaN
+                               ew_rebalance                                       NaN                  0.0009                   0.0000                       39                        NaN
+                           inverse_vol_hold                                       NaN                  0.0002                   0.0002                      444                        NaN
+heterogeneous_permuted_s0  constant_matched                                    0.0400                  0.0469                   0.0027                      124                       28.0
+heterogeneous_permuted_s0     constant_step                                    0.0354                  0.0354                   0.0115                      359                       67.0
+heterogeneous_permuted_s0      disagreement                                    0.0317                  0.0317                   0.0031                      166                       15.0
+heterogeneous_permuted_s0 disagreement_risk                                    0.0317                  0.0317                   0.0031                      166                       15.0
+heterogeneous_permuted_s0          ensemble                                    0.0352                  0.0398                   0.0020                       88                       12.0
+heterogeneous_permuted_s0           monthly                                    0.0178                  0.0174                   0.0034                      210                        0.0
+heterogeneous_permuted_s0         risk_only                                    0.0352                  0.0398                   0.0020                       88                       12.0
+heterogeneous_permuted_s0            weekly                                    0.0200                  0.0332                   0.0021                       60                       25.0
+heterogeneous_permuted_s1  constant_matched                                    0.0442                  0.0442                   0.0041                      115                       23.0
+heterogeneous_permuted_s1     constant_step                                    0.0002                  0.0002                   0.0001                      286                        0.0
+heterogeneous_permuted_s1      disagreement                                    0.0410                  0.0410                   0.0034                      146                       20.0
+heterogeneous_permuted_s1 disagreement_risk                                    0.0410                  0.0410                   0.0034                      146                       20.0
+heterogeneous_permuted_s1          ensemble                                    0.0453                  0.0453                   0.0048                      158                       32.0
+heterogeneous_permuted_s1           monthly                                    0.0200                  0.0363                   0.0082                      273                       31.0
+heterogeneous_permuted_s1         risk_only                                    0.0453                  0.0453                   0.0048                      158                       32.0
+heterogeneous_permuted_s1            weekly                                    0.0237                  0.0332                   0.0051                      215                       20.0
+heterogeneous_permuted_s2  constant_matched                                    0.0230                  0.0230                   0.0014                       37                       22.0
+heterogeneous_permuted_s2     constant_step                                    0.0002                  0.0002                   0.0001                      286                        0.0
+heterogeneous_permuted_s2      disagreement                                    0.0221                  0.0221                   0.0022                       55                       23.0
+heterogeneous_permuted_s2 disagreement_risk                                    0.0221                  0.0221                   0.0022                       55                       23.0
+heterogeneous_permuted_s2          ensemble                                    0.0221                  0.0221                   0.0016                       83                       25.0
+heterogeneous_permuted_s2           monthly                                    0.0054                  0.0055                   0.0011                      168                        0.0
+heterogeneous_permuted_s2         risk_only                                    0.0221                  0.0221                   0.0016                       83                       25.0
+heterogeneous_permuted_s2            weekly                                    0.0056                  0.0054                   0.0002                       65                        0.0
+homogeneous_DDPG_permuted  constant_matched                                    0.0318                  0.0329                   0.0039                      186                       22.0
+homogeneous_DDPG_permuted     constant_step                                    0.0338                  0.0338                   0.0146                      346                      135.0
+homogeneous_DDPG_permuted      disagreement                                    0.0317                  0.0317                   0.0022                      115                       15.0
+homogeneous_DDPG_permuted disagreement_risk                                    0.0317                  0.0317                   0.0022                      115                       15.0
+homogeneous_DDPG_permuted          ensemble                                    0.0412                  0.0413                   0.0044                      132                       25.0
+homogeneous_DDPG_permuted           monthly                                    0.0161                  0.0429                   0.0057                      210                       42.0
+homogeneous_DDPG_permuted         risk_only                                    0.0412                  0.0413                   0.0044                      132                       25.0
+homogeneous_DDPG_permuted            weekly                                    0.0218                  0.0446                   0.0054                      149                       53.0
+                          individual_funded DDPG_permuted_s0                   0.0281                  0.0464                   0.0046                      147                       35.0
+                          individual_funded DDPG_permuted_s1                   0.0426                  0.0434                   0.0044                      146                       35.0
+                          individual_funded DDPG_permuted_s2                   0.0282                  0.0400                   0.0067                      207                       64.0
+                          individual_funded  SAC_permuted_s0                   0.0222                  0.0290                   0.0027                       99                       24.0
+                          individual_funded  SAC_permuted_s1                   0.0407                  0.0409                   0.0046                      161                       16.0
+                          individual_funded  SAC_permuted_s2                   0.0422                  0.0422                   0.0070                      205                       63.0
+                          individual_funded  TD3_permuted_s0                   0.0218                  0.0219                   0.0038                      138                       10.0
+                          individual_funded  TD3_permuted_s1                   0.0199                  0.0387                   0.0020                      107                        1.0
+                          individual_funded  TD3_permuted_s2                   0.0256                  0.0291                   0.0031                      154                       13.0
+
+Proposed success criteria, primary ensemble
+        role                                                          criterion  value met
+precondition            Risk branch changed executed trades on at least 20 days  0.000  no
+     primary                               Sharpe higher than disagreement-only  0.000  no
+     primary                           Lower end of its 95% interval above zero  0.000  no
+  supporting                      Net log growth lower by at most 0.01 per year  0.000 yes
+  supporting                                        Maximum drawdown not deeper  0.000 yes
+  supporting                       Sharpe higher than the matched constant step -0.043  no
+    reported Change in trading cost per year (already inside Sharpe and growth)  0.000    
+    reported                                        Change in turnover per year  0.000    
+    reported                       Net log growth difference, 95% interval, low  0.000    
+    reported                      Net log growth difference, 95% interval, high  0.000    
+     VERDICT                inconclusive: the risk branch rarely changed trades    NaN    
+tables and figures in /home/claude/runs/s2_fixture/study2/analysis
