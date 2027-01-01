@@ -1,5 +1,11 @@
 # EXP-005A | Can the attention critic represent execution costs?
 
+> **In simple words**
+>
+> - **Question:** Is the critic network able to understand trading costs at all?
+> - **What we found:** Yes. When taught with the correct answers, it ranked portfolios by cost correctly 94% to 96% of the time.
+> - **What it means:** The network is capable. The difficulty is learning costs by trial and error.
+
 18 December 2026 · Provisional individual study · Generated prices only · No RL
 
 **Yes. With either state, the existing critic architecture learned to rank

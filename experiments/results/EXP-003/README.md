@@ -1,5 +1,11 @@
 # EXP-003 | High turnover erased validation wealth
 
+> **In simple words**
+>
+> - **Question:** Can DDPG or TD3 make money on real prices after costs?
+> - **What we found:** No. The four agents lost between 93% and 99%. The untrained agent gained about 9%.
+> - **What it means:** The agents trade far too often, and costs eat the money. This used one seed only.
+
 18 December 2026 · Provisional individual study · Seed 0 · Validation only
 
 **None of the 20 trained checkpoints improved on the untrained actor.**

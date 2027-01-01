@@ -1,3 +1,11 @@
+# EXP-011 | Checking a new way to explore
+
+> **In simple words**
+>
+> - **Question:** Does Chris's new way of exploring try more kinds of portfolio?
+> - **What we found:** It reached all 100 cells of our portfolio map, against 22 to 24 for the usual method. This was almost certain, because the map was built from the same kind of random portfolios.
+> - **What it means:** The new method makes bigger, more varied changes. Whether it helps learning is unknown, because no full training run was started.
+
 ## 1. Problem
 
 **Closed as an implementation audit and controlled sampling investigation.** The original protocol and budget stop stand. No reduced run is planned. The recorded suite had 268 passes and 289 warnings. See [integration note](CHRIS.md) and [test record](checks.txt).

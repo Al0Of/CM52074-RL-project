@@ -1,5 +1,11 @@
 # EXP-008B | Turnover and diversification trade-off
 
+> **In simple words**
+>
+> - **Question:** Can a second penalty stop agents from putting everything in one stock?
+> - **What we found:** Yes, but only because they stayed close to equal shares. None learned to react to a made-up market with known opportunities.
+> - **What it means:** Passing the checks is not the same as learning.
+
 Area 3 individual research, 19 December 2026. Development validation only, no test data.
 [Protocol fixed before training](../../EXPERIMENTS.md#exp-008b--phase-10a-protocol-fixed-before-training-base-e2607e2)
 (section SHA-256 in [protocol.sha256](protocol.sha256)), [literature and hypotheses](LITERATURE.md),

@@ -1,5 +1,11 @@
 # EXP-009B: Training budget, critic learning and financial performance
 
+> **In simple words**
+>
+> - **Question:** Does training four times longer fix the results on real prices?
+> - **What we found:** No. SAC averaged -2.50 and DDPG -1.63 in log wealth. TD3 gained (+0.12), but only by holding one stock, a different one in each run.
+> - **What it means:** Longer training alone did not create skill.
+
 Status: complete, uncommitted and awaiting independent review. Base is 167d87b (EXP-009,
 reviewed and committed). Development and generated data only. The test split was never
 constructed. The protocol was fixed and hashed before training (`protocol.sha256`).

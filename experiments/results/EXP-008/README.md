@@ -1,5 +1,11 @@
 # EXP-008 | Actor turnover regularisation
 
+> **In simple words**
+>
+> - **Question:** Does punishing trading stop the agents from trading too much?
+> - **What we found:** Trading fell by 99.5% and losses became small. But five of six runs put almost everything in one stock and stayed there.
+> - **What it means:** The penalty froze the agents. It did not teach them when to trade.
+
 Area 3 individual research, 19 December 2026. Development validation only.
 [Predefined protocol](../../EXPERIMENTS.md#exp-008--phase-9-protocol-fixed-before-training-4b7bec7)
 and [literature, methods and reproduction](METHODS.md).

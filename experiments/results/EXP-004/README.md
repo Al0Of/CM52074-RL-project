@@ -1,5 +1,11 @@
 # EXP-004 | Why did the actors keep trading?
 
+> **In simple words**
+>
+> - **Question:** Were the losses in EXP-003 only due to trading costs?
+> - **What we found:** Not shown. With no buying and selling gap, two agents roughly matched equal shares and two still lost. The critic also gave nearly the same score to very different portfolios.
+> - **What it means:** Costs are the main way money is lost, but learning is weak too. This used one seed only.
+
 **The cost was in the reward. The critic gave the actor very little information
 about how changing its next order would affect that cost.** A one-step delay
 makes this distinction important. The current reward reflects an earlier

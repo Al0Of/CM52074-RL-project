@@ -1,5 +1,11 @@
 # EXP-006 | Delayed credit and critic learning
 
+> **In simple words**
+>
+> - **Question:** Orders are carried out one day late. Does this hide the effect of a choice?
+> - **What we found:** Yes. The first reward was the same whatever the agent chose. Looking two rewards ahead brought the signal back, but the critic still ranked choices correctly only 42% to 44% of the time.
+> - **What it means:** The delay is real, but fixing it alone is not enough.
+
 **Keep one-step TD3 for Area 3.** Two-step targets restored action contrast in the labels, but the critics failed to learn it.
 
 19 December 2026 | Area 3 | Development data only | Base a4014b2
