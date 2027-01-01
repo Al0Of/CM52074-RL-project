@@ -1,5 +1,11 @@
 # EXP-005 | Holdings-aware portfolio learning
 
+> **In simple words**
+>
+> - **Question:** Does the agent trade better if it can see what it really holds?
+> - **What we found:** Not consistently. All 60 trained versions still lost 60% to 98%.
+> - **What it means:** Missing information about holdings was not enough to explain the failure.
+
 18 December 2026 · Provisional individual study · Seeds 0–2 · Validation only
 
 **Adding actual holdings to the state did not produce a consistent improvement

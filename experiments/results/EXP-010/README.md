@@ -1,5 +1,11 @@
 # EXP-010 | Dirichlet PPO on the generated learning levels
 
+> **In simple words**
+>
+> - **Question:** Does PPO, which uses the critic differently, learn better?
+> - **What we found:** No. It solved none of the made-up levels, so by the rules set in advance it was not run on real prices.
+> - **What it means:** PPO learned in the right direction, but far too slowly with these settings.
+
 20 December 2026 · Area 3, individual research · Generated data only · Uncommitted pending
 independent review
 

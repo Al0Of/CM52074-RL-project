@@ -1,5 +1,11 @@
 # EXP-010B | Bounded PPO follow-up: initial concentration and gradient-norm limit
 
+> **In simple words**
+>
+> - **Question:** Was PPO slow because it explored too little, or because its updates were limited?
+> - **What we found:** More exploration helped in all six comparisons, but not enough to pass. Allowing larger updates did not help.
+> - **What it means:** Too little exploration was the bigger problem, but not the whole answer. PPO work stopped here.
+
 20 December 2026 · Area 3, individual research · Generated data only (Level 1) · Uncommitted
 pending independent review · Final bounded PPO investigation
 

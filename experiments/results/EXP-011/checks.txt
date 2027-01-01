@@ -1,0 +1,19 @@
+﻿audit
+AgentConfig.__init__() got an unexpected keyword argument 'exploration_eps'
+0 0.1
+{'critic': 2, 'actor': 1, 'target': 1}
+focus
+..                                                                       [100%]
+2 passed in 4.91s
+smoke
+0.7419025137871968 ['Close', 'High', 'Low', 'Open', 'Volume']
+A {'critic': 33, 'actor': 16, 'target': 16} 3.794140999999968 3.056913399999985
+B {'critic': 33, 'actor': 16, 'target': 16} 11.011676400000056 9.795267500000023
+C {'critic': 33, 'actor': 16, 'target': 16} 10.191270199999963 8.99031500000001
+D {'critic': 33, 'actor': 16, 'target': 16} 11.49760839999999 10.18650649999995
+suite
+  Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:837.)
+    return float(self.log_temperature.exp())
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+268 passed, 289 warnings in 1031.81s (0:17:11)

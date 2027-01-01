@@ -1,5 +1,11 @@
 # Env2 negative cash and execution costs
 
+> **In simple words**
+>
+> - **Question:** Does the simulator let the agent spend money it does not have?
+> - **What we found:** Yes. In one test the agent held 104.6% of its wealth in stocks and cash fell to about -45,000. Some sales were skipped for being too small, while purchases still went through.
+> - **What it means:** Our runs now sell first, then shrink purchases to fit the cash available. The shared simulator was not changed.
+
 Decision pending group agreement. This is an isolated execution comparison using generated prices. No model was trained. The shared environment and broker source were left unchanged.
 
 ## Original finding

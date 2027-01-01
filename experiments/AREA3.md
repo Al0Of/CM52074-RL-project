@@ -1,437 +1,346 @@
-# Area 3 research summary: reinforcement learning for portfolio allocation
+# Area 3: can reinforcement learning manage a portfolio?
 
-Individual research by Ablaye Dia, branch `ablaye/rl-investigation`, development data only.
-This page is the short version. Each experiment below follows the same six headings and
-links to its full report, figures and commit. The full reports are unchanged and remain
-the record. Formal protocols are in [EXPERIMENTS.md](EXPERIMENTS.md). Last updated
-20 December 2026.
+Research by Ablaye Dia. Last updated 1 January 2027.
+This page explains every experiment in simple words. Each one links to its full report.
+The detailed plans are in [EXPERIMENTS.md](EXPERIMENTS.md).
 
-**Status: algorithm development closed (20 December 2026).** Every experiment is committed
-locally as a separate research record (commit under each entry); from EXP-006 onwards each was
-checked against an independent review archive before commit. No final evaluation protocol has
-been agreed, and the test split remains untouched.
+**Status:** the work on algorithms is finished. The test period has not been used, because the
+group has not yet agreed how the final test should be run.
+
+## The short version
+
+1. **No agent learned to trade real prices well.** Most lost over 80% of their money by trading
+   too much.
+2. **The few good results were not skill.** They came from holding one stock, or from staying
+   at equal shares.
+3. **The critic is the weak point.** This is the network that scores each choice. On real
+   prices, its rankings were not reliable.
+4. **The agents can learn.** SAC and TD3 both learned on made-up markets with a clear signal.
+5. **The exact cause is still open.** Real prices may simply hold no pattern strong enough to
+   pay for the trading costs. This was not tested.
 
 ## The setting
 
-**Task.** An agent allocates wealth across ten stocks and cash once per trading day. The
-broker is realistic:
-- 1% quoted spread (half paid per trade) and 2 bp commission;
-- trades below 2% of wealth are skipped;
-- orders execute at the next close (one-step delay);
-- no borrowing (self-financing).
+| Item | Choice |
+|---|---|
+| Stocks | IBM, INTC, JNJ, JPM, KO, MCD, MMM, MRK, MSFT, NKE, plus cash |
+| Training | 2016 to 2021 (1,494 decisions) |
+| Validation | 2022 to 2023 (489 decisions) |
+| Costs | 1% gap between buying and selling price, plus a 0.02% fee |
+| Rules | No borrowing, orders carried out at the next close, trades under 2% of wealth skipped |
+| Reward | Daily change in wealth after costs (log return divided by 0.0157, limited to between -2 and +2) |
+| Runs | Three seeds (0, 1, 2), except EXP-003 and EXP-004, which use one |
 
-**Reward.** The daily log return after costs, scaled by .0157 and clipped to ±2.
+**How to read the scores.** Results are given as *log wealth*. Zero means no gain or loss.
 
-**Benchmarks.** Learned policies are judged against:
-- their own untrained actor (+.089 validation log wealth, effectively near-equal weights);
-- equal-weight rebalancing (+.088);
-- equal-weight buy-and-hold (+.079).
+| Benchmark | Log wealth | Roughly |
+|---|---:|---:|
+| Agent before any training (close to equal shares) | +0.089 | +9% |
+| Equal shares, rebalanced | +0.088 | +9% |
+| Equal shares, never touched | +0.079 | +8% |
+| Random portfolios (average) | -2.35 | -90% |
 
-**Data.**
-- One frozen historical snapshot (SHA-256 `5a38da51…8c162`) with a chronological 60/20/20
-  split: 1,494 training decisions and 489 validation decisions.
-- Generated markets with known opportunities (EXP-008B onwards).
-- The test split has never been built.
+## All experiments at a glance
 
-**Fixed settings from EXP-005 onwards.**
-- Holdings-aware state.
-- γ .99, batch 64, replay 10,000.
-- Seeds 0–2 on one CPU thread.
-- Turnover and concentration penalties at zero.
-
-## Overall picture
-
-1. **No agent has learned a useful historical policy.**
-   - Every gradient-based agent lost heavily through over-trading.
-   - The only positive results came from copying a static portfolio: a single locked asset
-     (TD3-logit, EXP-009B), or equal weights held in place by a penalty (EXP-008B).
-2. **The action-value critic is the recurring weak link.** On held-out historical states,
-   Q(s, a) never ranked actions better than chance (EXP-004 to EXP-009B), although the same
-   architecture can represent execution costs when trained supervised (EXP-005A).
-3. **Learning is possible on clean generated markets.** SAC and TD3 learned to follow a
-   strong, observable signal after about 20,000 interactions (EXP-009), but not on the noisy
-   generated task.
-   PPO did not learn even the easiest level (EXP-010). Wider initial exploration helped, but
-   not enough (EXP-010B).
-4. **A longer historical budget did not resolve learning (EXP-009B).** Twenty thousand
-   interactions are 13 passes over the same 1,494 days, not new market information. Other
-   budgets or protocols were not tested and could still help.
+| Experiment | Question | Answer |
+|---|---|---|
+| [001](#exp-001-turning-scores-into-a-portfolio) | Is the portfolio calculated correctly? | No. One fault found, and fixed in our agents |
+| [002](#exp-002-adding-noise-to-a-portfolio) | How should TD3 add noise to a portfolio? | Two methods, each with a weakness |
+| [003](#exp-003-first-test-on-real-prices) | Do the agents make money? | No. They lost 93% to 99% |
+| [004](#exp-004-are-costs-the-only-problem) | Are costs the only problem? | Not shown. The critic is weak too |
+| [005](#exp-005-showing-the-agent-what-it-holds) | Does seeing its real holdings help? | Not consistently |
+| [006](#exp-006-does-the-delay-hide-the-effect-of-a-choice) | Does the order delay hide the signal? | Yes, but fixing it was not enough |
+| [007](#exp-007-which-parts-of-td3-help-main-study) | Which parts of TD3 help? | None beat equal shares |
+| [008](#exp-008-a-penalty-for-trading) | Does a penalty for trading help? | It cut losses, but the agents froze |
+| [008B](#exp-008b-a-penalty-for-putting-everything-in-one-stock) | What if we also punish concentration? | The agents just stayed at equal shares |
+| [009](#exp-009-sac-and-made-up-markets) | Can SAC learn? | Yes on made-up markets, no on real prices |
+| [009B](#exp-009b-training-four-times-longer) | Does longer training help? | No real skill appeared |
+| [010](#exp-010-ppo) | Can PPO learn? | No, it moved too slowly |
+| [010B](#exp-010b-why-was-ppo-slow) | Why was PPO slow? | Mostly too little exploration |
+| [011](#exp-011-checking-a-new-way-to-explore) | Does a new exploration method reach more portfolios? | Yes, but the check favours it. Learning not tested |
 
 ---
 
-## EXP-001: Actor score transformation
+## EXP-001: turning scores into a portfolio
 
-**Problem.** The shared actor turned scores into weights by dividing by the standard
-deviation of the *whole batch*. That made a state's action depend on other states in the
-same minibatch, and made acting differ from learning.
+**Problem.** The network gives each stock a score, and the scores become portfolio shares. The
+shared code scaled scores using a whole group of days at once, so the choice for one day
+depended on other, unrelated days.
 
-**Motivation.** A policy must give the same action for the same state, or the critic and
-actor train on actions the agent never takes.
+**What I did.** I compared three ways to turn scores into shares.
 
-**Intervention.** Code diagnostic comparing three transformations (batch-scaled,
-per-state-scaled and plain softmax) on synthetic scores.
+**Result.** The fault was confirmed. Treating each day on its own removes it.
 
-**Main results.** Batch scaling couples states (a defect). Per-state scaling removes the
-coupling but caps how concentrated a portfolio can be. Plain softmax allows any allocation
-but can saturate.
+**Lesson.** All later agents use a simple *softmax* for each day. Its weakness is that it can
+get stuck on one stock, which mattered later.
 
-**What we learned.** Plain per-state softmax is the right default. Saturation must be
-watched, and it later proved important (EXP-005, EXP-008, EXP-009B).
-
-**Next decision.** All later agents use per-state softmax. The shared notebook code change
-was left for group approval.
-
-Links: [record](EXPERIMENTS.md#exp-001--actor-score-transformation-and-batch-independence) ·
+[Record](EXPERIMENTS.md#exp-001--actor-score-transformation-and-batch-independence) ·
 [results](results/EXP-001/results.json) · commit `c1f5ba5`
 
-## EXP-002: Target smoothing on the simplex
+## EXP-002: adding noise to a portfolio
 
-**Problem.** TD3 adds noise to target actions, but noisy portfolio weights are no longer a
-valid portfolio.
+**Problem.** TD3 adds small random changes to portfolios while learning. After that, the shares
+may no longer add up to 100%.
 
-**Motivation.** TD3 needs a smoothing method that respects long-only, fully invested
-weights.
+**What I did.** I compared two fixes: adding noise to the scores (*logit*), or adding noise to
+the shares and then correcting them (*projection*).
 
-**Intervention.** A synthetic comparison of noise on the scores before softmax (logit, L)
-with noise on the weights followed by projection onto the simplex (P).
+**Result.** Logit noise stops working when the agent is stuck on one stock. Projection keeps
+working, but is biased when a share is close to zero.
 
-**Main results.** L stops smoothing once the policy saturates. P keeps smoothing but is
-biased at the edge of the simplex. Neither was better overall.
+**Lesson.** Neither is clearly better, so both were tested in training.
 
-**What we learned.** The two methods fail in different regions. Their economic effect could
-only be settled in training.
-
-**Next decision.** Keep both as TD3 variants, compared later in EXP-007.
-
-Links: [record](EXPERIMENTS.md#exp-002--target-policy-smoothing-on-the-simplex) ·
+[Record](EXPERIMENTS.md#exp-002--target-policy-smoothing-on-the-simplex) ·
 [results](results/EXP-002/results.json) · commit `88ff537`
 
-## EXP-003: First historical pilot
+## EXP-003: first test on real prices
 
-**Problem.** Does any of the four agents (DDPG and three TD3 variants) learn a profitable
-allocation after costs?
+**Problem.** Can DDPG or TD3 make money after costs?
 
-**Motivation.** Establish a reproducible financial baseline before any refinement.
+**What I did.** I trained four agents for 5,000 steps each, with one seed.
 
-**Intervention.** Seed 0, 5,000 interactions each, frozen checkpoints evaluated on the
-whole validation period.
+**Result.** Final returns were -98.6%, -95.9%, -98.0% and -93.5%. All 20 saved versions did
+worse than the untrained agent.
 
-**Main results.** All 20 checkpoints trailed the untrained actor (+9.1%). Final returns were
-−98.6%, −95.9%, −98.0% and −93.5%. Turnover and the 1% spread dominated.
+**Lesson.** The agents trade far too much, and costs eat the money.
 
-**What we learned.** The agents trade far too much. Costs turn that into near-total losses.
-
-**Next decision.** Separate the cost effect from the learning failure (EXP-004).
-
-Links: [report](results/EXP-003/README.md) · figures: [wealth](results/EXP-003/wealth.png),
+[Report](results/EXP-003/README.md) · figures: [wealth](results/EXP-003/wealth.png),
 [learning](results/EXP-003/learning.png), [behaviour](results/EXP-003/behaviour.png) ·
 commit `5b80c3f`
 
-## EXP-004: Costs and critic discrimination
+## EXP-004: are costs the only problem?
 
-**Problem.** How much of EXP-003's collapse do costs explain, and can the critic tell good
-actions from bad?
+**Problem.** Were the losses only due to costs, or was the learning itself failing?
 
-**Motivation.** Over-trading could be cost-blindness, or a sign that the critic gives the
-actor no useful direction.
+**What I did.** I replayed the same trained agents with different trading costs, without
+training them again. I also checked whether the critic could tell good choices from bad ones.
 
-**Intervention.** Offline replay of the frozen EXP-003 runs across seven spreads, with
-critic probes on candidate allocations. No retraining.
+**Result.**
+- With no buying and selling gap, two agents roughly matched equal shares and two still lost.
+- The critic gave almost the same score to very different portfolios. Its scores were spread
+  21 to 72 times too narrowly.
+- The agent could not see what it really held, so it could not work out its costs.
 
-**Main results.**
-- The actors still turned over 564–825 times their wealth at zero spread.
-- The critic's value range across candidates was 21–72 times too narrow.
-- Identical observed states carried different execution costs.
+**Lesson.** Costs are the main way money is lost, but they are not proven to be the only cause.
 
-**What we learned.**
-- Costs amplify the losses but do not cause them.
-- The critic barely distinguishes actions.
-- The state hides the agent's actual holdings.
-
-**Next decision.** Add actual holdings to the state (EXP-005).
-
-Links: [report](results/EXP-004/README.md) · figure: [diagnostics](results/EXP-004/diagnostics.png) ·
+[Report](results/EXP-004/README.md) · figure: [diagnostics](results/EXP-004/diagnostics.png) ·
 commit `21afb31`
 
-## EXP-005: Holdings-aware state (with EXP-005A)
+## EXP-005: showing the agent what it holds
 
-**Problem.** Does seeing its real holdings let the agent learn cost-aware trading?
+**Problem.** Would the agent trade more carefully if it could see its real holdings?
 
-**Motivation.** EXP-004 showed that the state was ambiguous about execution costs.
+**What I did.** I added the real holdings to what the agent sees. In a side test (EXP-005A), I
+taught the critic about costs directly, using the correct answers.
 
-**Intervention.** A holdings-aware state for actor and critic (EXP-005), three seeds. A
-supervised test of whether the critic architecture can represent costs at all (EXP-005A).
+**Result.**
+- Seeing holdings gave no consistent improvement.
+- When taught directly, the critic ranked portfolios by cost correctly 94% to 96% of the time.
 
-**Main results.**
-- Holdings resolved the state ambiguity but gave no consistent gain in wealth, turnover or
-  critic ranking.
-- Low turnover came from the policy saturating on one asset, not from cost awareness.
-- Trained supervised, the same critic ranked candidates by cost correctly in 94–96% of
-  pairs.
+**Lesson.** The network is able to understand costs. It fails to learn them by trial and error.
 
-**What we learned.** The architecture can represent costs. The failure lies in learning
-them through reinforcement learning.
-
-**Next decision.** Keep holdings in the state and study credit assignment under the delay
-(EXP-006).
-
-Links: [EXP-005 report](results/EXP-005/README.md), [EXP-005A report](results/EXP-005A/README.md) ·
+[EXP-005 report](results/EXP-005/README.md), [EXP-005A report](results/EXP-005A/README.md) ·
 figures: [financial](results/EXP-005/financial.png), [critic](results/EXP-005/critic.png),
 [capacity](results/EXP-005A/capacity.png) · commit `71b2c5e`
 
-## EXP-006: Delayed credit assignment
+## EXP-006: does the delay hide the effect of a choice?
 
-**Problem.** With one-step execution, an action changes the *second* reward, not the first.
-Does one-step temporal-difference learning miss it?
+**Problem.** Orders are carried out one day late, so a choice changes the *second* reward and
+not the first. The usual learning rule looks only one reward ahead.
 
-**Motivation.** A missing action effect in the first reward could explain the flat critic.
+**What I did.** I trained the critic again with rules that look two rewards ahead.
 
-**Intervention.** Paired counterfactual histories. Retrained critics with one-step,
-observed two-step and corrected two-step targets on fixed replay.
+**Result.** Looking further ahead brought the missing signal back. But the critic still ranked
+new choices correctly only 42% to 44% of the time, where guessing gives about 50%.
 
-**Main results.**
-- The first reward carried no action contrast; two-step targets restored it.
-- Held-out ranking agreement did not improve: 44.4% (one step), 43.9% and 41.9%.
+**Lesson.** The delay is real, but fixing it alone is not enough.
 
-**What we learned.** The delay is real but not the bottleneck. Better targets alone did
-not make the critic rank held-out actions.
-
-**Next decision.** Keep standard one-step TD and run the formal TD3 mechanism study
-(EXP-007).
-
-Links: [report](results/EXP-006/README.md) · figures: [targets](results/EXP-006/targets.png),
+[Report](results/EXP-006/README.md) · figures: [targets](results/EXP-006/targets.png),
 [coverage](results/EXP-006/coverage.png) · commit `1aa2c29`
 
-## EXP-007: TD3 mechanism study (principal comparison)
+## EXP-007: which parts of TD3 help? (main study)
 
-**Problem.** Which TD3 ingredients (twin critics, delayed updates, target smoothing) help
-in this setting?
+**Problem.** TD3 adds three ideas to DDPG: two critics, slower updates and noise smoothing.
+Which ones help here?
 
-**Motivation.** These mechanisms are meant to correct critic approximation error, the
-suspected cause.
+**What I did.** I compared seven versions, from plain DDPG to full TD3. That made 21 runs and
+105 saved versions.
 
-**Intervention.** Seven arms from corrected DDPG to full TD3, three seeds: 21 runs and 105
-evaluated checkpoints.
+**Result.**
 
-**Main results.**
-- No checkpoint reached equal rebalancing.
-- Mean final validation log wealth: DDPG −2.48, TD3-logit −2.61, TD3-projection −3.79.
-- Logit smoothing beat projection in every seed.
+| Version | Log wealth | Roughly |
+|---|---:|---:|
+| DDPG | -2.48 | -92% |
+| TD3, logit noise | -2.61 | -93% |
+| TD3, projection noise | -3.79 | -98% |
+| Equal shares | +0.088 | +9% |
 
-**What we learned.** The mechanisms changed stability and saturation but did not create
-economic learning. Critic rankings stayed unreliable.
+No saved version reached equal shares. Logit noise beat projection noise in every seed.
 
-**Next decision.** Close the ablation without tuning. Try one bounded refinement
-(EXP-008).
+**Lesson.** TD3's ideas changed how stable training was, but did not create trading skill.
 
-Links: [report](results/EXP-007/README.md) · figures: [learning](results/EXP-007/learning.png),
+[Report](results/EXP-007/README.md) · figures: [learning](results/EXP-007/learning.png),
 [ablation](results/EXP-007/ablation.png), [stability](results/EXP-007/stability.png) ·
 commit `4b7bec7`
 
-## EXP-008: Turnover penalty
+## EXP-008: a penalty for trading
 
-**Problem.** Can a penalty on turnover in the actor's objective stop the over-trading?
+**Problem.** The agents trade too much. What if trading is punished during learning?
 
-**Motivation.** Turnover was the direct cause of the losses.
+**What I did.** I added one fixed penalty to DDPG and TD3, with three seeds each.
 
-**Intervention.** One fixed penalty coefficient for DDPG and TD3-logit, three seeds. Costs
-stay in the reward.
+**Result.** Trading fell by 99.5% and losses became small (-0.11 for DDPG, -0.02 for TD3). But
+five of six runs put almost everything in one stock and kept it there for 336 to 408 days.
 
-**Main results.**
-- All six runs improved wealth, and turnover fell by 99.5%.
-- Five runs locked onto one asset for 336–408 consecutive closes.
-- Both algorithms failed the concentration and saturation safeguards.
+**Lesson.** The penalty froze the agents. It did not teach them when to trade.
 
-**What we learned.** The penalty cut trading by freezing the policy, not by teaching it
-when to trade.
-
-**Next decision.** Keep the implementation with the coefficient at zero. Test weaker and
-diversifying penalties (EXP-008B).
-
-Links: [report](results/EXP-008/README.md) · figures: [wealth](results/EXP-008/wealth.png),
+[Report](results/EXP-008/README.md) · figures: [wealth](results/EXP-008/wealth.png),
 [concentration](results/EXP-008/concentration.png), [paired](results/EXP-008/paired.png) ·
 commit `e2607e2`
 
-## EXP-008B: Turnover and concentration trade-off
+## EXP-008B: a penalty for putting everything in one stock
 
-**Problem.** Can weaker turnover penalties, or an added concentration penalty, keep the
-savings without collapse?
+**Problem.** Can we stop over-trading without freezing on one stock?
 
-**Motivation.** EXP-008 traded over-trading for concentration lock-in.
+**What I did.** I tested six mixes of two penalties, and a made-up market with known
+opportunities.
 
-**Intervention.** Six TD3-logit configurations, three seeds, plus a generated market with
-known opportunities.
+**Result.** The agents with the concentration penalty passed the checks (+0.084 and +0.088),
+but only by staying close to equal shares. None learned to react in the made-up market.
 
-**Main results.**
-- Concentration penalties passed every EXP-008 gate only by staying at near-equal weights.
-- Weaker turnover penalties either over-traded or concentrated.
-- Nothing learned to respond on the generated market.
+**Lesson.** Penalties swap one bad habit for another. Passing a check is not the same as learning.
 
-**What we learned.** Regularisation moves the policy between failure modes. The gate did
-not detect static copying.
-
-**Next decision.** Both coefficients stay at zero; no confirmation run. Move to stochastic
-policies (EXP-009).
-
-Links: [report](results/EXP-008B/README.md) · figures: [trade-off](results/EXP-008B/tradeoff.png),
-[concentration](results/EXP-008B/concentration.png), [generated task](results/EXP-008B/synthetic.png) ·
+[Report](results/EXP-008B/README.md) · figures: [trade-off](results/EXP-008B/tradeoff.png),
+[concentration](results/EXP-008B/concentration.png), [made-up market](results/EXP-008B/synthetic.png) ·
 commit `78138d9`
 
-## EXP-009: Dirichlet SAC and progressive generated levels
+## EXP-009: SAC and made-up markets
 
-**Problem.** Does a stochastic policy defined on the portfolio simplex learn where
-deterministic actors failed?
+**Problem.** Is the code able to learn at all? And does an agent with built-in randomness do
+better?
 
-**Motivation.** A Dirichlet policy explores without leaving the simplex, and SAC's entropy
-term resists saturation.
+**What I did.** I built SAC for portfolios. I also made four practice markets, from easy
+(level 1) to hard (level 4), where the good strategy is known.
 
-**Intervention.** SAC with a Dirichlet actor. Four generated levels of increasing
-difficulty with known reference policies. A 5,000-interaction historical pilot.
+**Result.**
 
-**Main results.**
-- At 5,000 interactions SAC learned no level.
-- At 20,000 it learned L1–L3, with critic discrimination rising to 70–99%.
-- Historically at 5,000 it lost like TD3 (−2.61) while staying diversified.
+| Steps | SAC | TD3 |
+|---|---|---|
+| 5,000 | Solved no level | Solved level 2 |
+| 20,000 | Solved levels 1, 2 and 3 in all three runs | Solved levels 1 and 2 in all runs, level 3 in two of three |
 
-**What we learned.** The implementation can learn, but it needs far more interactions than
-the historical protocol allowed. Diversification did not prevent cost losses.
+Level 4 was tried only with 5,000 steps, and was not solved. On real prices with 5,000 steps,
+SAC lost about as much as TD3 (-2.61), although it spread its money better.
 
-**Next decision.** Keep SAC and the Dirichlet actor as the stochastic baseline. Test a
-longer historical budget (EXP-009B).
+**Lesson.** The agents can learn, but they need more steps and a clear signal. Level 3 has costs
+and delays like the real setting, but it is a separate, simpler simulator.
 
-Links: [report](results/EXP-009/README.md) · figures: [levels at 5,000](results/EXP-009/levels_5000.png),
+[Report](results/EXP-009/README.md) · figures: [levels at 5,000](results/EXP-009/levels_5000.png),
 [levels at 20,000](results/EXP-009/levels_20000.png), [financial learning](results/EXP-009/financial_learning.png) ·
 commit `167d87b`
 
-## EXP-009B: Longer historical training
+## EXP-009B: training four times longer
 
-**Problem.** Does training DDPG, TD3-logit and SAC for 20,000 interactions fix historical
-learning?
+**Problem.** SAC needed 20,000 steps on made-up markets. Was 5,000 too few for real prices?
 
-**Motivation.** SAC needed 20,000 interactions on generated tasks, so 5,000 might simply
-have been too few.
+**What I did.** I trained DDPG, TD3 and SAC for 20,000 steps on real prices.
 
-**Intervention.** Nine 20,000-interaction runs with 12 validation checkpoints,
-training-period evaluation, critic probes, and a self-financing version of the hardest
-generated task (L4SF).
+**Result.**
 
-**Main results.**
-- Critic ranking stayed at chance for all three algorithms.
-- Mean validation log wealth: SAC −2.50, DDPG −1.63, TD3-logit +.12.
-- TD3-logit's gain was a different single asset held in each seed, matching that asset's
-  buy-and-hold.
-- Nothing learned L4SF.
+| Agent | Log wealth | Roughly |
+|---|---:|---:|
+| SAC | -2.50 | -92% |
+| DDPG | -1.63 | -80% |
+| TD3 (logit) | +0.12 | +13% |
 
-**What we learned.** The budget was not the binding constraint. Extra passes over one
-history gave either more trading or a static lock-in.
+TD3's gain is not skill. Each run held one stock, and a different one each time. The critics
+still ranked choices no better than guessing, on average.
 
-**Next decision.** No confirmation of TD3-logit. Test an on-policy method that does not use
-critic action gradients (EXP-010).
+**Lesson.** Longer training alone did not help. It repeats the same 1,494 days about 13 times
+and adds no new market information.
 
-Links: [report](results/EXP-009B/README.md) · figures: [learning curves](results/EXP-009B/learning_curves.png),
-[training–validation gap](results/EXP-009B/train_validation_gap.png),
-[critic diagnostics](results/EXP-009B/critic_diagnostics.png), [L4SF](results/EXP-009B/l4sf.png) ·
+[Report](results/EXP-009B/README.md) · figures: [learning curves](results/EXP-009B/learning_curves.png),
+[training and validation gap](results/EXP-009B/train_validation_gap.png),
+[critic](results/EXP-009B/critic_diagnostics.png), [hard made-up market](results/EXP-009B/l4sf.png) ·
 commit `f95afa0`
 
-## EXP-010: Dirichlet PPO
+## EXP-010: PPO
 
-**Problem.** Does on-policy learning from realised trajectory advantages, with no action
-gradient from a critic, avoid the critic bottleneck?
+**Problem.** The earlier agents all depend on a critic that ranks choices badly. PPO does not
+use the critic in that way. Does it do better?
 
-**Motivation.** Every earlier actor followed ∂Q/∂a from a critic that could not rank
-actions. PPO only needs a state-value baseline and realised returns.
+**What I did.** I built PPO and tested it on the made-up markets first.
 
-**Intervention.** PPO with the EXP-009 Dirichlet actor and a separate value network. The
-generated levels at 5,000 and 20,000 interactions. Historical runs at 20,000 if the
-L1/L2 gates allow.
+**Result.** PPO solved no level. Its reaction to the signal was about 0.004, when 0.15 was needed
+to pass. An easy check showed that it learns in the right direction, but far too slowly. By the
+rules set in advance, it was not run on real prices.
 
-**Main results.**
-- PPO learned no level, at 5,000 or 20,000 interactions.
-- Its signal response stayed at about .004 against .45–.68 for TD3 and SAC.
-- On the costly levels, extra trading left it below its untrained start (−.10).
-- Under the protocol, no historical run was made.
-- A known-answer check with noise-free rewards showed the update moving the right way in every
-  seed, but only to +.04 extra weight in 20,000 interactions, whatever the reward scale.
+**Lesson.** Avoiding the critic was not enough. PPO also made far fewer updates: 1,600, against
+9,968 for TD3 and 19,937 for SAC.
 
-**What we learned.** Dropping the critic's action gradient did not help at these frozen
-settings. The optimisation moved the policy too slowly. Possible reasons:
-- small exploration at κ ≈ 400;
-- gradient clipping on every minibatch;
-- the ratio objective.
-
-These are hypotheses: ratio clipping is not a hard bound, Adam partly offsets gradient
-clipping, and PPO takes far fewer actor updates per interaction. At 20,000 interactions PPO made
-1,600 actor updates, TD3 about 10,000 (9,968, with policy delay 2) and SAC about 20,000 (19,937).
-
-**Next decision.** The decision stands: no historical PPO. One bounded follow-up, EXP-010B, tests
-the initial concentration and the gradient limit on L1.
-
-Links: [report](results/EXP-010/README.md) · figures: [levels](results/EXP-010/levels.png),
-[PPO diagnostics](results/EXP-010/levels_ppo_diagnostics.png), [known answer](results/EXP-010/known_answer.png) ·
+[Report](results/EXP-010/README.md) · figures: [levels](results/EXP-010/levels.png),
+[PPO details](results/EXP-010/levels_ppo_diagnostics.png), [easy check](results/EXP-010/known_answer.png) ·
 commit `a479b81`
 
-## EXP-010B: Bounded PPO follow-up (final PPO investigation)
+## EXP-010B: why was PPO slow?
 
-**Problem.** Was PPO's slow learning in EXP-010 caused by its small initial exploration, by
-gradient clipping, or by neither?
+**Problem.** Was PPO slow because it explored too little, or because its updates were limited too
+strongly?
 
-**Motivation.** Before abandoning PPO, check whether its failure depends on two settings, and
-measure the actual optimisation rather than assume it.
+**What I did.** I tested both ideas on the easiest level, with three seeds.
 
-**Intervention.**
-- A 2×2 on Level 1: initial Dirichlet concentration κ 399 or 40, crossed with gradient-norm
-  limit .5 or 5. Everything else as EXP-010.
-- Three seeds, with signal and control tasks.
-- Configuration A reproduced EXP-010 exactly.
+**Result.** More exploration helped in all six comparisons, but the best reaction was only 0.08,
+still below 0.15. Allowing updates ten times larger made the real steps only 1.2 to 1.3 times
+larger, and did not help.
 
-**Main results.**
-- No configuration learned Level 1, so Levels 2 and 3 were not run.
-- Lowering κ to 40 helped in every paired seed. With limit .5 (B), the gain over untrained was
-  +.106 and B beat the best static benchmark in 2/3 seeds. But its signal response was only
-  .05 against the .15 gate, and it captured at most 6% of the reference increment.
-- A tenfold gradient limit cut clipping from 97% to 11% of minibatches, yet Adam's actual
-  parameter steps grew only 1.2–1.3 times, and learning did not improve.
+**Lesson.** Too little exploration was the bigger problem, but fixing it was not enough. Work on
+PPO stopped here.
 
-**What we learned.** Exploration, not gradient clipping, was PPO's main limit at these
-settings. Even with three times wider sampling, the advantage signal per sample stayed weak
-and 40 updates were far from enough. TD3 and SAC passed the same level at the same budget.
+[Report](results/EXP-010B/README.md) ·
+figure: [learning](results/EXP-010B/l1_learning_and_mechanics.png) · commit `3f7b43c`
 
-**Next decision.** PPO is closed without further tuning. EXP-010's decision is unchanged. The
-Area 3 priority is now completing the coursework.
+## EXP-011: checking a new way to explore
 
-Links: [report](results/EXP-010B/README.md) ·
-figure: [learning and mechanics](results/EXP-010B/l1_learning_and_mechanics.png) ·
-commit `3f7b43c`
+**Problem.** Chris added a new way to explore: sometimes replace the agent's choice with a fully
+random portfolio. Does it try more kinds of portfolio?
+
+**What I did.** I compared it with the usual small random changes. I used a map that groups
+portfolios into 100 cells and counted how many cells each method reached. I also checked the code.
+
+**Result.**
+- The new method reached all 100 cells. The usual method reached 22 to 24.
+- **This was almost certain to happen.** The map was built from the same kind of random
+  portfolios that the new method uses, so the comparison favours it.
+- The code check found two mismatches between the notebook and the agent settings.
+
+**Lesson.** The new method makes bigger and more varied changes. Whether this helps learning is
+unknown: only short code checks were run, and none of the 12 planned training runs was started.
+
+[Report](results/EXP-011/README.md) · [note for Chris](results/EXP-011/CHRIS.md) ·
+figure: [report figure](results/EXP-011/report.png) · commit `d049c98`
 
 ---
 
 ## Qualifications and open limitations
 
-What the experiments do **not** show:
-- **PPO exploration (EXP-010B).** Wider initial exploration improved PPO. Lowering κ also
-  changes the policy's entropy and how strongly the probability ratio reacts to a change in the
-  mean, so the effect of exploration is not fully isolated from these.
-- **PPO gradient limit (EXP-010B).** The gradient-norm limit applied to the value network as
-  well as the actor, so its effect is not purely on the policy update.
-- **Optimisation budgets.** Equal interaction budgets are not equal optimisation budgets. At
-  20,000 interactions TD3 made about 10,000 actor updates, SAC about 20,000 and PPO 1,600. The
-  EXP-010 and EXP-010B reports say "about 20,000 for TD3 and SAC"; for TD3's actor the
-  correct figure is 9,968.
-- **Holdings and TD targets (EXP-005, EXP-006).** A holdings-aware state and stronger
-  (two-step) TD targets did not resolve learning under the conditions tested. That does not
-  prove these factors are irrelevant.
-- **Training budget (EXP-009B).** The 20,000-interaction historical budget did not resolve
-  learning. Benefits from other budgets or protocols cannot be excluded.
-- **Market predictability.** Whether the historical market holds exploitable, predictable
-  structure at all, after costs, was never tested. It remains a hypothesis, and could explain
-  the historical failures as much as any algorithmic cause.
+**Limits of the study**
+- **One market history.** The validation period was used many times, and three seeds are few.
+- **No final test.** The test period has never been opened.
+- **Can prices be predicted at all?** This was never tested. It could explain the failures as
+  well as any fault in the algorithms.
+- **The practice markets are simpler than real ones.** In levels 1 and 2, the "no signal" version
+  still gives a small hint through past returns.
+- **Different algorithms differ in many ways at once.** Comparing PPO with SAC does not show
+  which difference matters.
+- **Same steps, different amounts of learning.** SAC makes about twice as many actor updates as
+  TD3, and far more than PPO.
 
-Other limitations:
-- **One market history.** The validation period has been used many times. Three seeds give
-  repeatability evidence, not generality.
-- **No final evaluation.** No test-set protocol has been agreed, and no test data have been
-  accessed.
-- **Generated-task controls.** The L1/L2 indicator-ablated controls still reveal the regime
-  through returns.
-- **Comparisons across algorithm families** (for example PPO against SAC) change several
-  things at once. They do not isolate one mechanism.
+**Claims to avoid**
+
+| Do not say | Say instead |
+|---|---|
+| "No agent beat random" | On average they were close to random at 5,000 steps, but some runs did better: 3 of 21 in EXP-007, and 2 of 3 DDPG runs and 1 of 3 SAC runs at 20,000 steps |
+| "The critic was never better than chance" | It gave no consistent or reliable ranking. One early test reached 61% to 66% |
+| "Costs caused the failure" | Costs were the main way money was lost, but not proven to be the only cause |
+| "These fixes do not matter" | Each fix was not enough on its own. None is ruled out |
+| "PPO failed only because of exploration" | More exploration helped, but that change also affected other parts of PPO |

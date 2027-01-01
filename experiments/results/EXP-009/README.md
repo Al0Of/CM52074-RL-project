@@ -1,5 +1,11 @@
 # EXP-009: Simplex SAC and progressive learning benchmarks
 
+> **In simple words**
+>
+> - **Question:** Can a new agent, SAC, learn on made-up markets and on real prices?
+> - **What we found:** With 20,000 steps, SAC solved the first three made-up levels in all three runs. On real prices with 5,000 steps, it lost about as much as TD3.
+> - **What it means:** The code can learn when the signal is clear and training is long enough. Real prices are harder.
+
 Status: complete, uncommitted and awaiting independent review. Base is 78138d9 (EXP-008B,
 committed after verification). Development data and generated data only. The test split
 was never constructed. Turnover and concentration coefficients stayed at zero.

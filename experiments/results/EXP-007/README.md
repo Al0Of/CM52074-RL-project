@@ -1,5 +1,11 @@
 # EXP-007 | Which TD3 mechanisms helped portfolio learning?
 
+> **In simple words**
+>
+> - **Question:** Which of TD3's three added ideas help, compared with DDPG?
+> - **What we found:** None of the seven versions reached equal shares. DDPG averaged -2.48 in log wealth, TD3 with logit noise -2.61 and TD3 with projection noise -3.79 (0 means break-even).
+> - **What it means:** TD3's ideas made training steadier but did not create trading skill. This is the main comparison of the study.
+
 Area 3 individual study, 19 December 2026. Development validation only.
 [Predefined protocol](../../EXPERIMENTS.md#exp-007--phase-8-protocol-frozen-before-new-outcomes-base-1aa2c29)
 and [audit and reproduction](REPRODUCE.md).
